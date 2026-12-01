@@ -43,6 +43,7 @@ from artemis.config import (
     TEST_OUTPUTS_DIR,
     WORKSPACE_ROOT,
 )
+from artemis.config.runtime import artemis_entrypoint
 from artemis.runtime import (
     AdbEndpoint,
     AdbTarget,
@@ -549,9 +550,7 @@ class TaskQueueService:
             env[DeviceExecutionLock.QUEUE_TICKET_ENV] = str(queue_ticket)
 
         cmd = [
-            sys.executable,
-            "-m",
-            "artemis.main",
+            *artemis_entrypoint("artemis.main"),
             goal,
             "--profile",
             profile,

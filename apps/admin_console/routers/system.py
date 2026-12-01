@@ -623,22 +623,25 @@ async def restart_server_endpoint(request: Request):
     port = getattr(state, "port", 8000)
     current_pid = os.getpid()
 
+    from artemis.config.runtime import restart_argv
+
     def _restart_worker():
         import time
 
         time.sleep(0.6)
+        argv = restart_argv()
         if sys.platform != "win32":
             try:
-                os.execv(sys.executable, [sys.executable] + sys.argv)
+                os.execv(argv[0], argv)
             except Exception:
                 import subprocess
 
-                subprocess.Popen([sys.executable] + sys.argv)
+                subprocess.Popen(argv)
                 os._exit(0)
         else:
             import subprocess
 
-            subprocess.Popen([sys.executable] + sys.argv)
+            subprocess.Popen(argv)
             os._exit(0)
 
     threading.Thread(target=_restart_worker, daemon=True).start()

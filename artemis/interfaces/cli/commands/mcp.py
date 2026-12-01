@@ -63,14 +63,26 @@ def _get_vscode_user_dir() -> Path:
 
 def _get_config_snippet(client: str, python_exe: str, project_root: str) -> dict:
     """Generates MCP configuration dictionary for the specified client."""
-    config_body = {
-        "command": python_exe,
-        "args": ["-m", "mcp_server"],
-        "env": {
+    from artemis.config.runtime import is_frozen
+
+    if is_frozen():
+        # Frozen: the executable IS the artemis CLI; invoke the ``mcp`` subcommand.
+        args: list[str] = ["mcp"]
+        env: dict[str, str] = {
+            "PYTHONUNBUFFERED": "1",
+            "ARTEMIS_DESKTOP_NOTIFY": "true",
+        }
+    else:
+        args = ["-m", "mcp_server"]
+        env = {
             "PYTHONUNBUFFERED": "1",
             "PYTHONPATH": project_root,
             "ARTEMIS_DESKTOP_NOTIFY": "true",
-        },
+        }
+    config_body = {
+        "command": python_exe,
+        "args": args,
+        "env": env,
     }
     config_with_cwd = {**config_body, "cwd": project_root}
 

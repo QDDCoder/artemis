@@ -27,7 +27,7 @@ from mcp_server.base import mcp
 from mcp_server.notifiers import notify
 from mcp_server.utils import env_utils
 from artemis.config import ExplorerVersion, checker_overrides_for_level
-from artemis.config.runtime import read_ipc_port
+from artemis.config.runtime import read_ipc_port, artemis_entrypoint
 from artemis.runtime import (
     DeviceExecutionLock,
     device_pool,
@@ -432,9 +432,8 @@ def mobile_run_task(
                 "message": "Failed to dispatch task to Artemis Daemon.",
             }
 
-    # 4. Standalone Fallback: Resolve project root, python executable, and background runner module
+    # 4. Standalone Fallback: Resolve project root and background runner module
     project_root = env_utils.get_project_root()
-    python_exe = env_utils.resolve_python_executable(project_root)
     reserve_kwargs: dict[str, Any] = {
         "description": f"MCP task: {task_desc[:120]}",
         "session_id": trace_id,
@@ -447,9 +446,7 @@ def mobile_run_task(
     # 5. Spawn the background task runner as an independent subprocess
     try:
         cmd = [
-            python_exe,
-            "-m",
-            "mcp_server.background.task_runner",
+            *artemis_entrypoint("mcp_server.background.task_runner"),
             "--trace-id",
             trace_id,
             "--task-desc",

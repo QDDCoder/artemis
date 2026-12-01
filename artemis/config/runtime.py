@@ -15,6 +15,7 @@
 """Runtime state coordination, temporary file lifecycles, and IPC synchronization."""
 
 import os
+import sys
 from pathlib import Path
 import time
 
@@ -34,6 +35,50 @@ from artemis.config.paths import (
 from third_party.mobile_use.utils.logger import get_logger
 
 logger = get_logger(__name__)
+
+
+def is_frozen() -> bool:
+    """Return True when running under a PyInstaller/Nuitka frozen executable."""
+    return bool(getattr(sys, "frozen", False))
+
+
+def artemis_entrypoint(module: str = "artemis.main") -> list[str]:
+    """Build the argv prefix used to spawn an Artemis sub-process.
+
+    In source mode this is ``[sys.executable, "-m", module]``.
+    In frozen mode the bundled executable IS the entrypoint, so the module is
+    replaced by the corresponding CLI subcommand (``run`` for the agent runner,
+    ``mcp`` for the MCP server, ``ui`` for the web server).
+
+    Args:
+        module: The dotted module path that would be invoked in source mode.
+            Supported values: ``artemis.main`` (→ ``run``), ``mcp_server`` (→ ``mcp``).
+
+    Returns:
+        A list suitable as the first elements of a subprocess command.
+    """
+    if not is_frozen():
+        return [sys.executable, "-m", module]
+    # Frozen: sys.executable is the artemis-desktop binary; route via CLI subcommand.
+    subcommand = {
+        "artemis.main": "run",
+        "mcp_server": "mcp",
+        "mcp_server.background.task_runner": "mcp-run",
+        "apps.admin_console.server": "ui",
+    }.get(module, module.split(".")[-1])
+    return [sys.executable, subcommand]
+
+
+def restart_argv() -> list[str]:
+    """Return the argv list to re-exec the current process.
+
+    Source mode: ``[sys.executable] + sys.argv`` (e.g. ``python -m module ...``).
+    Frozen mode: ``[sys.executable] + sys.argv[1:]`` because ``sys.argv[0]``
+    already equals the executable path and must not be passed as an argument.
+    """
+    if is_frozen():
+        return [sys.executable, *sys.argv[1:]]
+    return [sys.executable, *sys.argv]
 
 
 def read_ipc_port() -> int | None:

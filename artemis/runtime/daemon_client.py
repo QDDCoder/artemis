@@ -28,6 +28,7 @@ import urllib.error
 import urllib.request
 
 from artemis.config.paths import ROOT_DIR
+from artemis.config.runtime import artemis_entrypoint
 from third_party.mobile_use.utils.logger import get_logger
 
 logger = get_logger(__name__)
@@ -111,9 +112,7 @@ def spawn_daemon(
     env["PYTHONUTF8"] = "1"
 
     cmd = [
-        sys.executable,
-        "-m",
-        "apps.admin_console.server",
+        *artemis_entrypoint("apps.admin_console.server"),
         "--host",
         host,
         "--port",
