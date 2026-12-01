@@ -1,0 +1,26 @@
+[package]
+name = "artemis-desktop"
+version = "0.1.0"
+description = "Artemis 桌面客户端"
+authors = ["you"]
+license = "Apache-2.0"
+repository = ""
+edition = "2021"
+rust-version = "1.77"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-shell = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ed25519-dalek = { version = "2", features = ["rand_core"] }  # 注册码验签
+base64 = "0.22"
+sysinfo = "0.32"  # 采集机器码
+dirs = "5"        # %APPDATA% 等
+anyhow = "1"
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]

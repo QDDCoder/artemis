@@ -1,0 +1,14 @@
+{
+  "name": "artemis-desktop",
+  "version": "0.1.0",
+  "description": "Artemis Windows 桌面客户端 (Tauri + 冻结 Python sidecar)",
+  "private": true,
+  "scripts": {
+    "tauri": "tauri",
+    "tauri:build": "tauri build",
+    "tauri:dev": "tauri dev"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.0.0"
+  }
+}

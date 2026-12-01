@@ -116,3 +116,15 @@ live_screenshot*.png
 .Trashes
 ehthumbs.db
 Thumbs.db
+
+# Desktop Client Build Artifacts
+dist/
+build/
+apps/desktop/src-tauri/target/
+apps/desktop/node_modules/
+apps/desktop/src-tauri/gen/
+*.spec.bak
+
+# Tauri
+apps/desktop/src-tauri/Cargo.lock
+
