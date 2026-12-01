@@ -1,0 +1,341 @@
+{
+  // ==============================================================================
+  // ☕ ARTEMIS Autonomous Agent & Framework Configuration
+  // ==============================================================================
+  // ------------------------------------------------------------------------------
+  // 1. Global Default Model (Applied to all sub-agents unless overridden below)
+  // ------------------------------------------------------------------------------
+  // Doubao = thin orchestration; Artemis self-loop = Qwen3.8-27B for brain + UI.
+  // Pin fallbacks to the same model — never drift to other gateway names.
+  "default": {
+    "provider": "openai",
+    "model": "Qwen3.8-27B",
+    "reasoning_effort": "low",
+    "fallback": {
+      "provider": "openai",
+      "model": "Qwen3.8-27B",
+      "reasoning_effort": "low"
+    }
+  },
+  // ------------------------------------------------------------------------------
+  // 2. Ready-to-Use Presets (Switch easily in code or CLI)
+  // ------------------------------------------------------------------------------
+  "presets": {
+    "gemini-flagship": {
+      "provider": "google",
+      "model": "gemini-3.8-flash",
+      "fallback": {
+        "provider": "google",
+        "model": "gemini-3.7-flash"
+      }
+    },
+    "gemini-flash": {
+      "provider": "google",
+      "model": "gemini-2.5-flash",
+      "fallback": {
+        "provider": "google",
+        "model": "gemini-2.0-flash"
+      }
+    },
+    "openai-gpt4o": {
+      "provider": "openai",
+      "model": "gpt-4o",
+      "fallback": {
+        "provider": "openai",
+        "model": "gpt-4o-mini"
+      }
+    },
+    "cost-saving": {
+      "provider": "google",
+      "model": "gemini-3.5-flash-lite",
+      "fallback": {
+        "provider": "google",
+        "model": "gemini-3.1-flash-lite"
+      }
+    },
+    "local-ollama": {
+      "provider": "openai",
+      "model": "llama3.2-vision",
+      "fallback": {
+        "provider": "openai",
+        "model": "llama3.2-vision"
+      }
+    }
+  },
+  // ------------------------------------------------------------------------------
+  // 3. Agent & Sub-Agent Node Customizations (Optional - Inherits from 'default')
+  // ------------------------------------------------------------------------------
+  "nodes": {
+    // 🧠 Planner: High-level goal decomposition and strategic step planning
+    "planner": {
+      "thinking_level": "high"
+    },
+    // 🎯 Operator: Screen perception, element interaction, and direct execution
+    // Uses default model (single-model stack).
+    "operator": {
+      "thinking_level": "medium",
+      "include_thoughts": true
+    },
+    // 🎬 Video Analyzer: Multimodal screen recording verification and temporal analysis
+    // NOTE: Dual-path engine automatically routes:
+    //  - Native Gemini Files API for Gemini models with Google API keys (long video file stream);
+    //    Gemini 3.6+ Flash sub-agents use agentic video understanding by default (see video_analyzer.processing below)
+    //  - Universal Multi-Model Engine for Claude 3.5/3.7, GPT-4o, OpenRouter, Vertex AI (dynamic keyframe extraction + multimodal tool calling)
+    "video_analyzer": {},
+    // 👁️ Object Detector & Explorer (Flash Mode): Visual coordinates grounding and bounding boxes
+    // Inherits default Qwen3.8-27B (same as operator / brain).
+    "object_detector": {},
+    // 🔍 Explorer: Deep element grounding and multi-candidate visual search
+    // NOTE:
+    //  - "flash" version delegates directly to object_detector (requires Gemini ER model above).
+    //  - "pro" / "ultra" versions run multi-turn ReAct loops (supports both Native Gemini and Universal Multi-Model LangChain engines).
+    "explorer": {
+      "thinking_level": "medium"
+    },
+    // 📋 Summarizer: Aggregates step history and generates structured outcome
+    "summarizer": {},
+    // 🔽 Hopper: Fast lightweight package name locator
+    "hopper": {
+      "provider": "openai",
+      "model": "Qwen3.8-27B",
+      "fallback": {
+        "provider": "openai",
+        "model": "Qwen3.8-27B"
+      }
+    },
+    // 📝 Outputter: Synthesizes execution trace into final output report
+    "outputter": {},
+    // 🪵 Log Analyzer: Error log diagnosis with search grounding
+    "log_analyzer": {
+      "enable_grounding": true
+    },
+    // 🩺 Diagnoser Expert: Failure root cause diagnosis with search grounding
+    "diagnoser_expert": {
+      "enable_grounding": true
+    },
+    // 🏛️ Committee Council Members
+    "planner_avatar": {},
+    "history_analyzer_expert": {},
+    // 🔎 Checker: Plan-declared checkpoint verification and exit final review.
+    // Thoughts are streamed so the verifier's reasoning shows live in the timeline.
+    "checker": {
+      "thinking_level": "medium",
+      "include_thoughts": true
+    },
+    // 👁️ Validator Pixel Safety Net: Pre-execution single-action safety review.
+    "validator_pixel_safety_net": {
+      "provider": "openai",
+      "model": "Qwen3.8-27B",
+      "fallback": {
+        "provider": "openai",
+        "model": "Qwen3.8-27B"
+      }
+    },
+    // 🎯 Planner Validation: Advisory review of milestone changes.
+    "planner_validation": {
+      "provider": "openai",
+      "model": "Qwen3.8-27B",
+      "fallback": {
+        "provider": "openai",
+        "model": "Qwen3.8-27B"
+      }
+    }
+  },
+  // ------------------------------------------------------------------------------
+  // 4. Runtime Mode & Agent Capabilities Configuration (Dual-Engine: Flash vs. Pro)
+  // ------------------------------------------------------------------------------
+  "agent": {
+    // ==========================================================================
+    // ⚡ 4.1 FLASH Profile Options (Reactive Single-Agent Lightweight Loop)
+    // ==========================================================================
+    // Best for: Simple, fast, deterministic tasks.
+    // Execution: Observe-Think-Act single LLM reactive loop without graph overhead.
+    // Turn count is not the context bound — agent.memory.transcript / tool_results are.
+    "flash": {
+      "max_turns": 12, // safety cap; agent gets 5 turns before hard stop (was 0 = unlimited).
+      "explorer_mode": "flash", // Explorer tier for the Flash runner: 'flash' | 'pro' | 'ultra' (see top-level "explorer")
+      // 🧠 Step Summarizer: Asynchronous visual context compressor
+      // Summarizes intermediate steps in background without blocking the runner,
+      // replacing images only after strictly objective, high-density summaries are ready.
+      "step_summarizer": {
+        "enabled": false, // Off: scrub drops/placeholders images past depth (no visual summary backfill). Enable only after soak; model must be Qwen.
+        "model": "Qwen3.8-27B",
+        "prune_history_xml": true
+      }
+    },
+    // ==========================================================================
+    // 🚀 4.2 PRO Profile Options (Deep Multi-Agent Graph Closed-Loop)
+    // ==========================================================================
+    // Best for: Complex, exploratory, dynamic multi-branch tasks.
+    // Execution: LangGraph multi-node graph with a living task plan, a pre-execution safety net (single actions) / fast-action bursts (multi-action turns),
+    // execution-incident recovery handled by the Operator itself (no separate repair agent), and a read-only Checker for checkpoint verification + exit final review.
+    "pro": {
+      // 🧭 Explorer: Perception sub-agent under Pro profile ('flash', 'pro', or 'ultra')
+      "explorer": {
+        "mode": "flash" // Explorer tier for Pro nodes (Operator/Validator): 'flash' | 'pro' | 'ultra'
+      },
+      // 🎯 Planner Validation: Async verification when task plan milestones change
+      "planner_validation": {
+        "enabled": true // On by default: every milestone text change is reviewed (advisory: hint + reason only, never rolled back)
+      },
+      // 🏛️ Committee: Multi-Agent Council debate tool for Operator
+      "committee": {
+        "enabled": false,
+        "debate_rounds": 2
+      },
+      // 🔎 Checker: Plan-declared checkpoint verification (optimistic async) + exit final review
+      "checker": {
+        "enabled": true, // Master switch (compat alias): false disables both gates below
+        "midway_checks": false, // Plan-declared midway checkpoints (off in the factory layering)
+        "final_check": true, // Exit final review against the user's original goal (on by default)
+        "max_iterations": 20,
+        "final_check_max_attempts": 3,
+        "checkpoint_max_repairs": 2,
+        "max_concurrent_checkpoints": 3,
+        "checkpoint_timeout": 180.0,
+        "settlement_timeout": 120.0,
+        "assert_failure_policy": "continue", // 'continue' or 'halt' on assert failures
+        "device_probes": true // Checker's enumerated read-only device probes
+      },
+      // 🎬 Video Analyzer & Screen Recording: Continuous screen recording via scrcpy and temporal analysis
+      "video_analyzer": {
+        "enabled": true, // Whether continuous video recording and video tools are active (default: auto-detected)
+        "enable_ledger": true
+      }
+    },
+    // ==========================================================================
+    // 🌐 4.3 Shared Capabilities & Global Overrides
+    // ==========================================================================
+    // ---------------------------------------------------------------------------
+    // 🎛️ CONTEXT / COMPRESSION TUNING PANEL (edit here — no code changes needed)
+    //
+    // NOT under top-level "nodes" (nodes only pick provider/model per agent).
+    // Day-to-day knobs for Qwen 64k windows live under agent.memory:
+    //   transcript.context_budget_tokens  → total budget (soft/hard ratios fire earlier)
+    //   transcript.image_scrub_depth*     → how many raw screenshots the operator keeps
+    //   transcript.xml_scrub_depth        → when old UI lists leave
+    //   tool_results.*                    → head+tail truncate oversized ToolMessages
+    //   chunking.*                        → L2/L3 history folding
+    //   flash.step_summarizer             → optional visual summary lens (above)
+    // Reload: next agent run / next tool_result_messages call re-reads this file.
+    // ---------------------------------------------------------------------------
+    // Shared step memory and history compression
+    // Transcript ledger + layered compression for Flash + Pro operator.
+    "memory": {
+      // Background summarization runtime (visual/capsule lenses)
+      "runtime": {
+        "max_concurrency": 2, // 1→2 per 2026-09-01 baseline: serial queue pushed summary-ready P90 past the scrub window
+        "retry_limit": 3,
+        "flush_timeout_s": 30
+      },
+      "transcript": {
+        // ROLLBACK SWITCH: set false to restore the legacy per-turn 2-message
+        // prompt path byte-for-byte (L2/L3 chunk compression rides this same
+        // flag). See services/token_meter.py for measured session token usage
+        // and cache-hit ratios.
+        "enabled": true,
+        // Align with gateway 64k windows (Qwen). soft/hard ratios
+        // still fire earlier (~32k / ~48k), so compression opens before overflow.
+        "context_budget_tokens": 64000,
+        // Below start_ratio of the operator's own measured prompt size, closed
+        // segments only prepare their summary; the original turns are kept in
+        // context and replaced once occupancy reaches this ratio. Measurements
+        // come from the operator; other agents' calls do not affect this gate.
+        "start_ratio": 0.35,
+        "soft_ratio": 0.5,
+        "hard_ratio": 0.75,
+        "min_active_steps": 4,
+        // Screenshot edge: keep ~3 raw screenshots in the live window
+        // (depth 3 = current + two prior). relaxed == tight disables
+        // occupancy-driven depth widening. A screenshot reaching the edge is
+        // replaced in place by its visual summary (or dropped while
+        // step_summarizer is off) and never restored.
+        "image_scrub_depth": 3,
+        "image_scrub_depth_relaxed": 3,
+        "pending_grace_steps": 3,
+        // Text edge: once a newer observation exists (depth 1) the UI element
+        // list, the plan recitation and the per-turn ephemeral blocks
+        // (reminders, hints, guidance wrappers) leave the older observation.
+        // User instruction bodies remain in history. The text edge stays
+        // shallow on purpose: only the live observation carries an indexed
+        // element list, so a stale [n] index can never be picked up as a
+        // target.
+        "xml_scrub_depth": 1,
+        // Local historical-state hint (no model call); distance calibrated
+        // 2026-09-01 from 460 dHash-stamped on-device steps (same screen <=4,
+        // different screens >=7).
+        "similarity_hint": true,
+        "similarity_max_distance": 5
+      },
+      // Segment (L2) chunk compression: three-band chunks, era folding
+      "chunking": {
+        "max_steps": 4,
+        // Size/pressure closes wait until at least this many turns are
+        // eligible, so heavy turns do not become one-step chunks (one capsule
+        // call each); milestone closes are exempt, the hard line waives it.
+        "min_steps": 3,
+        "target_source_tokens": 800,
+        "model": "Qwen3.8-27B",
+        "max_chunks": 4
+        // "max_eras": 8 // independent era cap; omitted = follows max_chunks
+      },
+      // search_history: deterministic keyword / step-range lookup over stored history
+      "recall": {
+        "enabled": true,
+        "max_results": 5,
+        "max_text_tokens": 2000,
+        "screen_scan_steps": 150
+      },
+      // replay_steps: full step replays (whole trailing steps dropped when over budget).
+      // Unit is ~chars/4 tokens — NOT the same as tool_results.max_chars (characters).
+      // 12000 tokens ≈ up to ~48k chars of replay text before whole steps are dropped;
+      // tool_results then head+tails the live ToolMessage if still oversized.
+      "replay": {
+        "max_steps": 5,
+        "max_tokens": 12000
+      },
+      // Live ToolMessage text truncation (Flash/Operator model context).
+      // Unit: characters. Head+tail keep; short results untouched.
+      // Full payload still in DataEngine. Applies to whatever model is in the
+      // live loop (Flash/Operator = Qwen3.8-27B).
+      "tool_results": {
+        "enabled": true,
+        "max_chars": 8000,
+        "head_chars": 5500,
+        "tail_chars": 2000
+      }
+    },
+    // 🎬 Screen Recording & Video Analyzer Configuration
+    "video_analyzer": {
+      "enabled": true, // Whether continuous screen recording via scrcpy is active (default: auto-detected)
+      "enable_ledger": true
+      // "processing": "auto", // How Gemini sub-agents watch a clip: auto (agentic on Gemini 3.6+ Flash, static elsewhere) | agentic | static
+      // "agentic_chunk_size_seconds": 600, // Longest clip one agentic sub-agent takes; static mode keeps chunk_size_seconds (60)
+      // "agentic_call_timeout_seconds": 300 // Hard timeout for one agentic sub-agent response
+    },
+    // 📝 Outputter: Post-execution report synthesis and structured schema extraction
+    // Reviews action history, notes, and verifies goal achievement to synthesize final output.
+    "outputter": {
+      "enabled": true, // Whether Outputter is mounted to synthesize final outputs
+      "force_synthesis": false // Force Outputter synthesis even without explicit output schema
+    },
+    // 🧭 Explorer tier: the perception sub-agent behind `ask_explorer`.
+    // Tiers are a user setting; calling agents never see which tier is active.
+    //   flash - one-shot visual detection on the screenshot (fastest)
+    //   pro   - 3-turn reasoning loop: UI-tree search + coordinate audit + detection
+    //   ultra - 8-turn loop adding zoom, OCR and pixel-level image processing (slowest)
+    // `flash.explorer_mode` and `pro.explorer.mode` above are the per-profile knobs;
+    // `caching` (Gemini explicit context caching) defaults per tier: off for pro, on for ultra.
+    "explorer": {
+      "default_version": "flash" // Fallback tier when no profile knob applies
+      // "caching": true, // Uncomment to force context caching for pro/ultra
+    },
+    // Advanced: per-agent tier override, e.g. {"validator": "ultra"}. Takes
+    // precedence over the profile knobs; leave empty to let them decide.
+    "explorer_versions": {},
+    // 🚫 Per-agent Tool Denylists
+    "denylisted_tools": {
+      "explorer": [] // Perception tools to withhold from the Explorer, e.g. "ask_image_processor"
+    }
+  }
+}

@@ -1,0 +1,2190 @@
+<!--
+ Copyright 2026 Google LLC
+
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+
+     http://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+-->
+
+<div class="home-container" [class.system-ready]="isReady()" [class.system-pending]="!isReady()" [class.pro-theme-active]="selectedProfile() === 'pro'">
+  <!-- Dynamic Aurora Glow Background -->
+  <div class="aurora-background">
+    <div class="glow glow-1"></div>
+    <div class="glow glow-2"></div>
+    <div class="glow glow-3"></div>
+    <div class="glow glow-pending"></div>
+    <div class="glow glow-ready"></div>
+    <div class="glow glow-pro"></div>
+  </div>
+
+
+  <!-- Main Content Layout -->
+  <main class="home-content">
+    
+    <!-- Task entry section -->
+    <section class="hero-section">
+      <h1 class="hero-title">
+        {{ i18n.t('home.hero.title') }}
+      </h1>
+    </section>
+
+    <!-- Top View Mode Stepper / Tab Switcher (Frosted Glass Segmented Control matching top-left nav) -->
+    <div class="mode-tabs-container">
+      <div class="mode-tabs">
+        <button
+          type="button"
+          class="mode-tab-btn"
+          [class.active]="activeTab() === 'diagnostics'"
+          (click)="setTab('diagnostics')"
+        >
+          @if (isReady()) {
+            <span class="material-symbols-outlined tab-icon icon-ready">check_circle</span>
+          } @else {
+            <span class="material-symbols-outlined tab-icon">tune</span>
+          }
+          <span class="tab-label">{{ i18n.t('home.tabs.setup') }}</span>
+        </button>
+
+        <button
+          type="button"
+          class="mode-tab-btn"
+          [class.active]="activeTab() === 'launcher'"
+          (click)="setTab('launcher')"
+        >
+          @if (!isReady()) {
+            <span class="material-symbols-outlined tab-icon icon-locked">lock</span>
+          } @else {
+            <span class="material-symbols-outlined tab-icon">rocket_launch</span>
+          }
+          <span class="tab-label">{{ i18n.t('home.tabs.launch') }}</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- VIEW 1: SYSTEM SETUP & FOOLPROOF STEP-BY-STEP GUIDANCE                    -->
+    <!-- ========================================================================= -->
+    @if (activeTab() === 'diagnostics') {
+      <section class="setup-guide-view">
+
+<!-- =================================================================== -->
+<!-- STEP 1: ENVIRONMENT & SYSTEM DEPENDENCIES (FIRST & FOUNDATIONAL)    -->
+<!-- =================================================================== -->
+<div class="guide-card" [class.card-pass]="isEnvironmentReady()" [class.card-warn]="!isEnvironmentReady()">
+
+  <div class="guide-card-header">
+    <div class="step-badge" [class.step-pass]="isEnvironmentReady()">
+      @if (isEnvironmentReady()) {
+      <span class="material-symbols-outlined step-check-icon">check</span>
+      } @else {
+      <span>1</span>
+      }
+    </div>
+    <div class="step-info">
+      <div class="step-title-row">
+        <h3 class="step-title">{{ i18n.t('home.env.title') }}</h3>
+      </div>
+      <p class="step-desc">{{ i18n.t('home.env.desc') }}</p>
+    </div>
+
+    <button
+      type="button"
+      class="btn-header-action"
+      [disabled]="isRefreshingDiagnostics()"
+      (click)="refreshReadiness()"
+      [title]="i18n.t('home.env.recheckTitle')"
+    >
+      <span class="material-symbols-outlined" [class.spinning]="isRefreshingDiagnostics()">refresh</span>
+      <span>{{ isRefreshingDiagnostics() ? i18n.t('home.env.checking') : i18n.t('home.env.recheck') }}</span>
+    </button>
+  </div>
+
+  <div class="guide-card-body">
+    <!-- One-Click Dependency Installer Bar when any env dep is missing -->
+    @if (hasReadinessReport() && !isEnvironmentReady()) {
+    <div class="one-click-install-bar">
+      <div class="install-bar-left">
+        <div class="install-bar-icon-box">
+          <span class="material-symbols-outlined bolt-icon">bolt</span>
+        </div>
+        <div class="install-bar-text">
+          <div class="install-bar-title-row">
+            <div class="install-bar-title">{{ i18n.t('home.env.autoSetup') }}</div>
+            <div class="os-selector-pills">
+              <button type="button" class="os-pill" [class.active]="effectiveOs() === 'linux'"
+                (click)="setSelectedOs('linux')">Linux</button>
+              <button type="button" class="os-pill" [class.active]="effectiveOs() === 'darwin'"
+                (click)="setSelectedOs('darwin')">macOS</button>
+              <button type="button" class="os-pill" [class.active]="effectiveOs() === 'windows'"
+                (click)="setSelectedOs('windows')">Windows</button>
+            </div>
+          </div>
+          <div class="install-bar-desc">{{ i18n.t('home.env.installHint') }}</div>
+        </div>
+      </div>
+      <div class="code-box small-box">
+        <code>{{ oneClickSetupCmd() }}</code>
+        <button type="button" class="btn-copy-code" [class.copied]="copiedId() === 'one_click_deps'"
+          (click)="copyToClipboard(oneClickSetupCmd(), 'one_click_deps')">
+          <span class="material-symbols-outlined">{{ copiedId() === 'one_click_deps' ? 'check' : 'content_copy'
+            }}</span>
+          <span>{{ copiedId() === 'one_click_deps' ? i18n.t('common.copied') : i18n.t('common.copy') }}</span>
+        </button>
+      </div>
+    </div>
+    }
+
+    <!-- 4-Card Environment Matrix Grid -->
+    <div class="env-matrix-grid">
+
+      <!-- 1. Python Runtime Probe Card -->
+      <div class="env-item-card" [class.item-pass]="pythonProbe()?.status === 'pass'"
+        [class.item-fail]="pythonProbe()?.status === 'fail'">
+        <div class="item-header">
+          <div class="item-icon-box">
+            <span class="material-symbols-outlined item-icon">terminal</span>
+          </div>
+          <div class="item-title-group">
+            <div class="item-name">{{ i18n.t('home.env.python') }}</div>
+            <div class="item-subtitle">{{ pythonProbe()?.summary || i18n.t('home.env.checkingDots') }}</div>
+          </div>
+          <div class="item-status">
+            <span class="status-dot" [class.dot-pass]="pythonProbe()?.status === 'pass'" [class.dot-fail]="pythonProbe()?.status === 'fail'"></span>
+          </div>
+        </div>
+        @if (pythonProbe()?.status === 'fail') {
+        <div class="item-body">
+          <div class="item-action-box">
+            <div class="code-box small-box">
+              <span class="terminal-prefix">$</span>
+              <code class="code-text">uv python install 3.12</code>
+              <button type="button" class="btn-copy-code" [class.copied]="copiedId() === 'py_install'"
+                (click)="copyToClipboard('uv python install 3.12', 'py_install')">
+                <span class="material-symbols-outlined">{{ copiedId() === 'py_install' ? 'check' : 'content_copy'
+                  }}</span>
+                <span>{{ copiedId() === 'py_install' ? i18n.t('common.copied') : i18n.t('common.copy') }}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+        }
+      </div>
+
+      <!-- 2. Android ADB Platform-Tools Card -->
+      <div class="env-item-card" [class.item-pass]="adbProbe()?.metadata?.['installed']"
+        [class.item-fail]="adbProbe()?.status === 'fail'">
+        <div class="item-header">
+          <div class="item-icon-box">
+            <span class="material-symbols-outlined item-icon">construction</span>
+          </div>
+          <div class="item-title-group">
+            <div class="item-name">{{ i18n.t('home.env.adbTools') }}</div>
+            <div class="item-subtitle">{{ !adbProbe() ? i18n.t('home.env.checkingDots') : (adbProbe()?.metadata?.['installed'] ? i18n.t('home.env.adbInstalled') : i18n.t('home.env.adbMissing')) }}</div>
+          </div>
+          <div class="item-status">
+            <span class="status-dot" [class.dot-pass]="adbProbe()?.metadata?.['installed']" [class.dot-fail]="adbProbe()?.status === 'fail'"></span>
+          </div>
+        </div>
+        @if (adbProbe()?.status === 'fail') {
+        <div class="item-body">
+          <div class="item-action-box">
+            <div class="code-box small-box">
+              <span class="terminal-prefix">$</span>
+              <code class="code-text">{{ adbInstallCmd() }}</code>
+              <button type="button" class="btn-copy-code" [class.copied]="copiedId() === 'env_adb_cmd'"
+                (click)="copyToClipboard(adbInstallCmd(), 'env_adb_cmd')">
+                <span class="material-symbols-outlined">{{ copiedId() === 'env_adb_cmd' ? 'check' : 'content_copy'
+                  }}</span>
+                <span>{{ copiedId() === 'env_adb_cmd' ? i18n.t('common.copied') : i18n.t('common.copy') }}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+        }
+      </div>
+
+      <!-- 3. System Configuration Card -->
+      <div class="env-item-card" [class.item-pass]="configProbe()?.status === 'pass'"
+        [class.item-fail]="configProbe()?.status === 'fail'">
+        <div class="item-header">
+          <div class="item-icon-box">
+            <span class="material-symbols-outlined item-icon">tune</span>
+          </div>
+          <div class="item-title-group">
+            <div class="item-name">{{ i18n.t('home.env.sysConfig') }}</div>
+            <div class="item-subtitle">{{ configProbe()?.summary || i18n.t('home.env.configValid') }}</div>
+          </div>
+          <div class="item-status">
+            <span class="status-dot" [class.dot-pass]="configProbe()?.status === 'pass'" [class.dot-fail]="configProbe()?.status === 'fail'"></span>
+          </div>
+        </div>
+        @if (configProbe()?.status === 'fail') {
+        <div class="item-body">
+          <div class="item-action-box">
+            <div class="code-box small-box">
+              <span class="terminal-prefix">$</span>
+              <code class="code-text">artemis init</code>
+              <button type="button" class="btn-copy-code" [class.copied]="copiedId() === 'cfg_init'"
+                (click)="copyToClipboard('artemis init', 'cfg_init')">
+                <span class="material-symbols-outlined">{{ copiedId() === 'cfg_init' ? 'check' : 'content_copy'
+                  }}</span>
+                <span>{{ copiedId() === 'cfg_init' ? i18n.t('common.copied') : i18n.t('common.copy') }}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+        }
+      </div>
+
+      <!-- 4. Video Recording Toolchain Card (FFmpeg & scrcpy) -->
+      <div class="env-item-card" [class.item-pass]="toolchainProbe()?.status === 'pass'"
+        [class.item-fail]="toolchainProbe()?.status !== 'pass'">
+        <div class="item-header">
+          <div class="item-icon-box">
+            <span class="material-symbols-outlined item-icon">videocam</span>
+          </div>
+          <div class="item-title-group">
+            <div class="item-name">{{ i18n.t('home.env.videoToolchain') }}</div>
+            <div class="item-subtitle">{{ toolchainProbe()?.summary || i18n.t('home.env.ffmpegScrcpy') }}</div>
+          </div>
+          <div class="item-status">
+            <span class="status-dot" [class.dot-pass]="toolchainProbe()?.status === 'pass'" [class.dot-fail]="toolchainProbe()?.status !== 'pass'"></span>
+          </div>
+        </div>
+        @if (toolchainProbe()?.status !== 'pass') {
+        <div class="item-body">
+          <div class="item-action-box">
+            <div class="code-box small-box">
+              <span class="terminal-prefix">$</span>
+              <code class="code-text">{{ toolchainInstallCmd() }}</code>
+              <button type="button" class="btn-copy-code" [class.copied]="copiedId() === 'install_toolchain'"
+                (click)="copyToClipboard(toolchainInstallCmd(), 'install_toolchain')">
+                <span class="material-symbols-outlined">{{ copiedId() === 'install_toolchain' ? 'check' : 'content_copy'
+                  }}</span>
+                <span>{{ copiedId() === 'install_toolchain' ? i18n.t('common.copied') : i18n.t('common.copy') }}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+        }
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- =================================================================== -->
+<!-- STEP 2: AI MODEL SETUP                                              -->
+<!-- =================================================================== -->
+<div class="guide-card" [class.card-pass]="isCredentialsReady()" [class.card-warn]="!isCredentialsReady()">
+
+  <div class="guide-card-header">
+    <div class="step-badge" [class.step-pass]="isCredentialsReady()">
+      @if (isCredentialsReady()) {
+      <span class="material-symbols-outlined step-check-icon">check</span>
+      } @else {
+      <span>2</span>
+      }
+    </div>
+    <div class="step-info">
+      <div class="step-title-row">
+        <h3 class="step-title">{{ i18n.t('home.model.title') }}</h3>
+      </div>
+      <p class="step-desc">{{ i18n.t('home.model.desc') }}</p>
+    </div>
+  </div>
+
+  <div class="guide-card-body">
+    <!-- 2 Big Visual Choice Cards -->
+    <div class="model-choice-cards-row">
+      <!-- Card 1: Gemini (Recommended) -->
+      <div class="choice-card" [class.selected]="modelSetupMode() === 'gemini'" (click)="setModelSetupMode('gemini')">
+        <div class="choice-card-top">
+          <div class="choice-radio">
+            <span class="radio-dot" [class.checked]="modelSetupMode() === 'gemini'"></span>
+          </div>
+          <div class="choice-icon-wrap">
+            <svg class="brand-svg gemini-svg" viewBox="0 0 24 24" fill="none">
+              <defs>
+                <linearGradient id="geminiChoiceGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#4285F4" />
+                  <stop offset="50%" stop-color="#9B72CB" />
+                  <stop offset="100%" stop-color="#D96570" />
+                </linearGradient>
+              </defs>
+              <path
+                d="M12 2C12 7.523 7.523 12 2 12C7.523 12 12 16.477 12 22C12 16.477 16.477 12 22 12C16.477 12 12 7.523 12 2Z"
+                fill="url(#geminiChoiceGrad)" />
+            </svg>
+          </div>
+          <div class="choice-text">
+            <div class="choice-title-row">
+              <span class="choice-title">Google Gemini</span>
+              <span class="tag-badge tag-rec">{{ i18n.t('home.model.recommended') }}</span>
+            </div>
+            <p class="choice-desc">{{ i18n.t('home.model.geminiDesc') }}</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 2: Custom Configuration -->
+      <div class="choice-card" [class.selected]="modelSetupMode() === 'custom'" (click)="setModelSetupMode('custom')">
+        <div class="choice-card-top">
+          <div class="choice-radio">
+            <span class="radio-dot" [class.checked]="modelSetupMode() === 'custom'"></span>
+          </div>
+          <div class="choice-icon-wrap icon-gear">
+            <span class="material-symbols-outlined">tune</span>
+          </div>
+          <div class="choice-text">
+            <div class="choice-title-row">
+              <span class="choice-title">{{ i18n.t('home.model.customTitle') }}</span>
+            </div>
+            <p class="choice-desc">{{ i18n.t('home.model.customDescPre') }} <code>config/artemis.jsonc</code> {{ i18n.t('home.model.customDescMid') }} <code>.env</code> {{ i18n.t('home.model.customDescPost') }}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dynamic Panel Based on Choice -->
+    @if (modelSetupMode() === 'gemini') {
+    <!-- 1. Gemini API Key Box -->
+    <div class="credentials-input-box">
+      <div class="input-box-header">
+        <div class="header-label">
+          <span class="material-symbols-outlined label-icon">vpn_key</span>
+          <span>{{ i18n.t('home.model.geminiKeyLabel') }}</span>
+        </div>
+        <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer"
+          class="btn-header-link">
+          <span class="material-symbols-outlined">open_in_new</span>
+          <span>{{ i18n.t('home.model.getFreeKey') }}</span>
+        </a>
+      </div>
+
+      <div class="unified-key-row">
+        <div class="unified-key-wrapper">
+          <span class="material-symbols-outlined key-prefix-icon">key</span>
+          <input [type]="showGeminiKey() ? 'text' : 'password'" class="unified-key-input"
+            [class.is-masked]="!showGeminiKey()" [ngModel]="geminiKeyInput()"
+            (ngModelChange)="onGeminiKeyChange($event)" [placeholder]="i18n.t('home.model.geminiKeyPlaceholder')"
+            spellcheck="false" autocomplete="off" />
+
+          <!-- Visibility Toggle -->
+          <button type="button" class="btn-icon-action" [title]="showGeminiKey() ? i18n.t('home.model.maskKey') : i18n.t('home.model.showPlaintext')"
+            (click)="toggleGeminiKeyVisibility()">
+            <span class="material-symbols-outlined">
+              {{ showGeminiKey() ? 'visibility_off' : 'visibility' }}
+            </span>
+          </button>
+
+          <!-- Copy Button -->
+          @if (geminiKeyInput()) {
+          <button type="button" class="btn-icon-action" [title]="i18n.t('home.model.copyApiKey')"
+            (click)="copyToClipboard(geminiKeyInput(), 'gemini_key_field')">
+            <span class="material-symbols-outlined" [class.text-emerald]="copiedId() === 'gemini_key_field'">
+              {{ copiedId() === 'gemini_key_field' ? 'check' : 'content_copy' }}
+            </span>
+          </button>
+          }
+        </div>
+
+        <!-- Save Button -->
+        <button type="button" class="btn-unified-save" [class.btn-dirty]="isGeminiModified()"
+          [disabled]="isSavingGeminiKey() || isTestingGeminiKey() || (!isGeminiModified() && !geminiKeyInput().trim())" (click)="saveGeminiKey()">
+          @if (isSavingGeminiKey()) {
+          <span class="material-symbols-outlined spin">sync</span>
+          <span>{{ geminiKeyInput().trim() ? i18n.t('home.model.verifyingSaving') : i18n.t('home.model.clearing') }}</span>
+          } @else {
+          <span class="material-symbols-outlined">{{ geminiKeyInput().trim() ? 'save' : 'delete_outline' }}</span>
+          <span>{{ !geminiKeyInput().trim() ? i18n.t('home.model.clearKey') : (isGeminiModified() ? i18n.t('home.model.saveApply') : i18n.t('home.model.saveKey')) }}</span>
+          }
+        </button>
+
+        <!-- Test Button -->
+        <button type="button" class="btn-unified-test" [title]="i18n.t('home.model.testGeminiTitle')"
+          [disabled]="isTestingGeminiKey() || isSavingGeminiKey() || !geminiKeyInput().trim()" (click)="testGeminiKey()">
+          @if (isTestingGeminiKey()) {
+          <span class="material-symbols-outlined spin">sync</span>
+          <span>{{ i18n.t('home.model.testing') }}</span>
+          } @else {
+          <span class="material-symbols-outlined">network_check</span>
+          <span>{{ i18n.t('home.model.testKey') }}</span>
+          }
+        </button>
+      </div>
+
+      @if (geminiSaveMessage()) {
+      <div class="feedback-msg success">
+        <span class="material-symbols-outlined">check_circle</span>
+        <span>{{ geminiSaveMessage() }}</span>
+      </div>
+      }
+      @if (geminiSaveError()) {
+      <div class="feedback-msg error">
+        <span class="material-symbols-outlined">error</span>
+        <span>{{ geminiSaveError() }}</span>
+      </div>
+      }
+    </div>
+
+    <!-- 2. OCR Enhancement Option for Gemini Mode -->
+    <div class="ocr-enhancement-card">
+      <div class="ocr-card-toggle-bar" (click)="toggleOcrConfig()">
+        <div class="toggle-bar-left">
+          <span class="material-symbols-outlined icon-ocr">document_scanner</span>
+          <div class="toggle-bar-titles">
+            <span class="ocr-main-title">{{ i18n.t('home.ocr.optionalTitle') }}</span>
+          </div>
+        </div>
+
+        <div class="toggle-bar-right">
+          @if (isOcrConfigured()) {
+            <span class="status-dot dot-pass" [title]="i18n.t('home.ocr.configured')"></span>
+          }
+          <span class="material-symbols-outlined caret-icon">
+            {{ showOcrConfig() ? 'expand_less' : 'expand_more' }}
+          </span>
+        </div>
+      </div>
+      
+      @if (showOcrConfig()) {
+      <div class="ocr-content-body">
+        <p class="ocr-help-desc">
+          {{ i18n.t('home.ocr.helpDesc') }}
+        </p>
+
+        <!-- Input Box -->
+        <div class="credentials-input-box ocr-box">
+          <div class="input-box-header">
+            <div class="header-label">
+              <span class="material-symbols-outlined label-icon">key</span>
+              <span>{{ i18n.t('home.ocr.keyLabel') }}</span>
+            </div>
+          </div>
+
+          <div class="unified-key-row">
+            <div class="unified-key-wrapper">
+              <span class="material-symbols-outlined key-prefix-icon">key</span>
+              <input [type]="showOcrKey() ? 'text' : 'password'" class="unified-key-input" [class.is-masked]="!showOcrKey()"
+                [ngModel]="ocrKeyInput()" (ngModelChange)="onOcrKeyChange($event)"
+                [placeholder]="i18n.t('home.model.ocrKeyPlaceholder')" spellcheck="false" autocomplete="off" />
+          
+              <!-- Visibility Toggle -->
+              <button type="button" class="btn-icon-action" [title]="showOcrKey() ? i18n.t('home.model.maskKey') : i18n.t('home.model.showPlaintext')"
+                (click)="toggleOcrKeyVisibility()">
+                <span class="material-symbols-outlined">
+                  {{ showOcrKey() ? 'visibility_off' : 'visibility' }}
+                </span>
+              </button>
+          
+              <!-- Copy Button -->
+              @if (ocrKeyInput()) {
+              <button type="button" class="btn-icon-action" [title]="i18n.t('home.model.copyApiKey')"
+                (click)="copyToClipboard(ocrKeyInput(), 'ocr_key_field')">
+                <span class="material-symbols-outlined" [class.text-emerald]="copiedId() === 'ocr_key_field'">
+                  {{ copiedId() === 'ocr_key_field' ? 'check' : 'content_copy' }}
+                </span>
+              </button>
+              }
+            </div>
+            
+            <!-- Save Button -->
+            <button type="button" class="btn-unified-save" [class.btn-dirty]="isOcrModified()"
+              [disabled]="isSavingOcrKey() || isTestingOcrKey() || (!isOcrModified() && !ocrKeyInput().trim())" (click)="saveOcrKey()">
+              @if (isSavingOcrKey()) {
+              <span class="material-symbols-outlined spin">sync</span>
+              <span>{{ ocrKeyInput().trim() ? i18n.t('home.model.verifyingSaving') : i18n.t('home.model.clearing') }}</span>
+              } @else {
+              <span class="material-symbols-outlined">{{ ocrKeyInput().trim() ? 'save' : 'delete_outline' }}</span>
+              <span>{{ !ocrKeyInput().trim() ? i18n.t('home.model.clearKey') : (isOcrModified() ? i18n.t('home.model.saveApply') : i18n.t('home.model.saveKey')) }}</span>
+              }
+            </button>
+
+            <!-- Test Button -->
+            <button type="button" class="btn-unified-test" [title]="i18n.t('home.model.testOcrTitle')"
+              [disabled]="isTestingOcrKey() || isSavingOcrKey() || !ocrKeyInput().trim()" (click)="testOcrKey()">
+              @if (isTestingOcrKey()) {
+              <span class="material-symbols-outlined spin">sync</span>
+              <span>{{ i18n.t('home.model.testing') }}</span>
+              } @else {
+              <span class="material-symbols-outlined">network_check</span>
+              <span>{{ i18n.t('home.model.testKey') }}</span>
+              }
+            </button>
+          </div>
+          
+          @if (ocrSaveMessage()) {
+          <div class="feedback-msg success">
+            <span class="material-symbols-outlined">check_circle</span>
+            <span>{{ ocrSaveMessage() }}</span>
+          </div>
+          }
+          @if (ocrSaveError()) {
+          <div class="feedback-msg error">
+            <span class="material-symbols-outlined">error</span>
+            <span>{{ ocrSaveError() }}</span>
+          </div>
+          }
+        </div>
+      </div>
+      }
+    </div>
+    } @else {
+          <!-- CUSTOM CONFIGURATION & .ENV INSPECTOR (NO OCR HERE) -->
+          <div class="custom-config-inspector">
+
+      <!-- Section 1: Active Model Config (artemis.jsonc) -->
+      <div class="inspector-card">
+        <div class="inspector-card-header">
+          <div class="inspector-header-left">
+            <span class="material-symbols-outlined header-icon">tune</span>
+            <div class="inspector-header-titles">
+              <span class="inspector-title">{{ i18n.t('home.config.activeTitle') }}</span>
+              <span class="inspector-subtitle">{{ i18n.t('home.config.definedIn') }}
+                <code>{{ modelConfigEnv()?.config_path || 'config/artemis.jsonc' }}</code></span>
+            </div>
+          </div>
+          <div class="inspector-header-actions">
+            <button type="button" class="btn-file-action" [title]="i18n.t('home.config.copyFilePath')"
+              (click)="copyToClipboard(modelConfigEnv()?.config_path || 'config/artemis.jsonc', 'config_path_btn')"
+            >
+              <span class="material-symbols-outlined" [class.text-emerald]="copiedId() === 'config_path_btn'">
+                {{ copiedId() === 'config_path_btn' ? 'check' : 'content_copy' }}
+              </span>
+              <span>{{ i18n.t('home.config.copyPath') }}</span>
+              </button>
+              <button type="button" class="btn-file-action btn-toggle-code" (click)="toggleFullConfigFile()">
+                <span class="material-symbols-outlined">
+                  {{ showFullConfigFile() ? 'unfold_less' : 'code' }}
+                </span>
+                <span>{{ showFullConfigFile() ? i18n.t('home.config.hideJsonc') : i18n.t('home.config.viewJsonc') }}</span>
+            </button>
+          </div>
+          </div>
+          
+          <!-- Model Summary Row -->
+          <div class="inspector-summary-row">
+            <div class="summary-metric">
+              <span class="metric-label">{{ i18n.t('home.config.defaultModel') }}</span>
+              <div class="metric-val-pill">
+                <span class="provider-dot"></span>
+                <span class="provider-name">{{ modelConfigEnv()?.default_model?.provider || 'google' }}</span>
+                <span class="model-divider">/</span>
+                <span class="model-name">{{ modelConfigEnv()?.default_model?.model || 'gemini-3.8-flash' }}</span>
+              </div>
+            </div>
+          
+            @if (modelConfigEnv()?.default_model?.fallback) {
+            <div class="summary-metric">
+              <span class="metric-label">{{ i18n.t('home.config.fallbackModel') }}</span>
+              <div class="metric-val-pill secondary">
+                <span>{{ modelConfigEnv()?.default_model?.fallback?.provider }}/{{
+                  modelConfigEnv()?.default_model?.fallback?.model }}</span>
+              </div>
+            </div>
+            }
+          
+          </div>
+          
+          <!-- Full JSONC Viewer -->
+          @if (showFullConfigFile()) {
+          <div class="jsonc-viewer-box">
+            <pre class="jsonc-code"><code>{{ modelConfigEnv()?.config_content }}</code></pre>
+          </div>
+          }
+          </div>
+
+      <!-- Section 2: Environment API Keys (.env) -->
+      <div class="inspector-card">
+        <div class="inspector-card-header">
+          <div class="inspector-header-left">
+            <span class="material-symbols-outlined header-icon">vpn_key</span>
+            <div class="inspector-header-titles">
+              <span class="inspector-title">{{ i18n.t('home.config.envTitle') }}</span>
+              <span class="inspector-subtitle">{{ i18n.t('home.config.loadedFrom') }} <code>{{ modelConfigEnv()?.env_path || '.env' }}</code></span>
+            </div>
+          </div>
+      
+          <button type="button" class="btn-file-action" [title]="i18n.t('home.config.copyFilePath')"
+            (click)="copyToClipboard(modelConfigEnv()?.env_path || '.env', 'env_path_btn')">
+          <span class="material-symbols-outlined" [class.text-emerald]="copiedId() === 'env_path_btn'">
+            {{ copiedId() === 'env_path_btn' ? 'check' : 'content_copy' }}
+          </span>
+          <span>{{ i18n.t('home.config.copyPath') }}</span>
+          </button>
+        </div>
+        
+        <!-- Env Keys Table -->
+        <div class="env-keys-table">
+          @for (envItem of modelConfigEnv()?.env_vars || []; track envItem.name) {
+          <div class="env-key-row" [class.is-configured]="envItem.is_set">
+            <div class="env-name-col">
+              <code class="env-key-name">{{ envItem.name }}</code>
+            </div>
+            <div class="env-status-col">
+              @if (envItem.is_set) {
+              <span class="badge-env-pass">
+                <span class="material-symbols-outlined">check_circle</span>
+                <span>{{ i18n.t('home.config.configured') }}</span>
+                @if (envItem.preview) {
+                <code class="key-preview">({{ envItem.preview }})</code>
+                }
+              </span>
+              } @else {
+              <span class="badge-env-unset">
+                <span class="material-symbols-outlined">radio_button_unchecked</span>
+                <span>{{ i18n.t('home.config.notSet') }}</span>
+              </span>
+              }
+            </div>
+          </div>
+          }
+        </div>
+        </div>
+        
+        </div>
+    }
+    </div>
+    </div>
+
+        <!-- =================================================================== -->
+        <!-- STEP 3: ANDROID DEVICE & EMULATOR CONNECTION                        -->
+        <!-- =================================================================== -->
+        <div class="guide-card" [class.card-pass]="isDeviceReady()" [class.card-warn]="!isDeviceReady()">
+          
+          <div class="guide-card-header">
+            <div class="step-badge" [class.step-pass]="isDeviceReady()">
+              @if (isDeviceReady()) {
+              <span class="material-symbols-outlined step-check-icon">check</span>
+              } @else {
+              <span>3</span>
+              }
+            </div>
+            <div class="step-info">
+              <div class="step-title-row">
+                <h3 class="step-title">{{ i18n.t('home.device.title') }}</h3>
+              </div>
+              <p class="step-desc">{{ i18n.t('home.device.desc') }}</p>
+            </div>
+
+            <button
+              type="button"
+              class="btn-restart-adb btn-connection-options"
+              (click)="toggleConnectionMethods()"
+            >
+              <span class="material-symbols-outlined">swap_horiz</span>
+              <span>{{ showConnectionMethods() ? i18n.t('home.device.hideOptions') : i18n.t('home.device.changeConnection') }}</span>
+            </button>
+
+            <button
+              type="button"
+              class="btn-restart-adb"
+              [disabled]="isRestartingAdb()"
+              (click)="restartAdbServer()"
+              [title]="isRemoteAdbServer() ? i18n.t('home.device.refreshTitle') : i18n.t('home.device.restartTitle')"
+            >
+              @if (isRestartingAdb()) {
+              <span class="material-symbols-outlined spinning">sync</span>
+              <span>{{ i18n.t('home.device.restarting') }}</span>
+              } @else if (adbRestartFeedback()) {
+              <span class="material-symbols-outlined feedback-done">check</span>
+              <span class="feedback-text">{{ adbRestartFeedback() }}</span>
+              } @else {
+              <span class="material-symbols-outlined">sync</span>
+              <span>{{ isRemoteAdbServer() ? i18n.t('home.device.refreshDevices') : i18n.t('home.device.restartAdb') }}</span>
+              }
+            </button>
+          </div>
+
+          <div class="guide-card-body">
+
+            <!-- STATE A: CONNECTED & READY -->
+            @if (isDeviceReady()) {
+              <div class="connected-device-panel">
+                <div class="device-hero-card">
+                  <div class="device-avatar">
+                    <span class="material-symbols-outlined device-hero-icon">
+                      phone_android
+                    </span>
+                  </div>
+                  <div class="device-hero-details">
+                    <div class="device-hero-name">
+                      {{ activeDevice()?.model || activeDevice()?.serial }}
+                    </div>
+                    <div class="device-hero-meta">
+                      @if (activeDevice()?.is_emulator) {
+                        <span>{{ i18n.t('home.device.virtualDevice') }}</span>
+                        <span class="meta-dot">·</span>
+                      }
+                      <span>{{ activeDevice()?.serial }}</span>
+                      @if (activeDevice()?.screen_resolution) {
+                        <span class="meta-dot">·</span>
+                        <span>{{ activeDevice()?.screen_resolution }}</span>
+                      }
+                      @if (activeDevice()?.android_version) {
+                        <span class="meta-dot">·</span>
+                        <span>Android {{ activeDevice()?.android_version }}</span>
+                      }
+                      @if (isRemoteAdbServer()) {
+                        <span class="meta-dot">·</span>
+                        <span class="remote-endpoint-label">
+                          {{ i18n.t('home.device.remoteVia') }} {{ adbServerStatus()?.endpoint?.host }}:{{ adbServerStatus()?.endpoint?.port }}
+                        </span>
+                      }
+                    </div>
+                  </div>
+                  <div class="device-hero-status">
+                    <span class="status-dot dot-pass"></span>
+                    <span class="status-text">{{ i18n.t('home.device.connected') }}</span>
+                  </div>
+                </div>
+
+                <!-- Multi-Device Switcher if multiple devices detected -->
+                @if (connectedDevices().length > 1) {
+                  <div class="multi-device-switcher">
+                    <span class="switcher-label">{{ i18n.t('home.device.selectActive') }}</span>
+                    <div class="switcher-chips">
+                      @for (dev of connectedDevices(); track dev.serial) {
+                        <button
+                          type="button"
+                          class="device-chip-btn"
+                          [class.selected]="dev.serial === activeDevice()?.serial"
+                          (click)="selectTargetDevice(dev.serial)"
+                        >
+                          <span class="material-symbols-outlined chip-icon">
+                            phone_android
+                          </span>
+                          <span>{{ dev.model || dev.serial }}</span>
+                          @if (dev.serial === activeDevice()?.serial) {
+                            <span class="active-check">{{ i18n.t('home.device.active') }}</span>
+                          }
+                        </button>
+                      }
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+
+            <!-- STATE B-1: EMULATOR LAUNCHING / DEVICE BOOTING LIVE TRACKER -->
+            @if (isEmulatorLaunching() || (!isDeviceReady() && adbProbe()?.summary === 'Device Booting')) {
+              <div class="emulator-boot-tracker-container">
+                <div class="emulator-boot-tracker-card">
+                  <div class="tracker-header">
+                    <div class="tracker-title-group">
+                      <div class="tracker-icon-box">
+                        <span class="material-symbols-outlined spinning-icon">sync</span>
+                      </div>
+                      <div class="tracker-titles">
+                        <div class="tracker-main-heading">
+                          <h4 class="tracker-title">
+                            {{ i18n.t('home.emulator.launching') }} <span class="avd-highlight">{{ emulatorLaunchState()?.avd_name || activeDevice()?.serial || i18n.t('home.device.virtualDevice') }}</span>
+                          </h4>
+                          <span class="stage-tag-badge">{{ emulatorLaunchState()?.status === 'booting' ? i18n.t('home.emulator.osBooting') : i18n.t('home.emulator.starting') }}</span>
+                        </div>
+                        <p class="tracker-subtitle">{{ emulatorStageText() }}</p>
+                      </div>
+                    </div>
+                    <div class="tracker-actions">
+                      <button type="button" class="btn-toggle-logs" [class.active]="showLaunchLogs()" (click)="toggleLaunchLogs()">
+                        <span class="material-symbols-outlined">terminal</span>
+                        <span>{{ showLaunchLogs() ? i18n.t('home.emulator.hideLogs') : i18n.t('home.emulator.viewLogs') }}</span>
+                      </button>
+                      <button type="button" class="btn-stop-emu" (click)="stopEmulator()" [title]="i18n.t('home.emulator.terminateTitle')">
+                        <span class="material-symbols-outlined">cancel</span>
+                        <span>{{ i18n.t('home.emulator.stop') }}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Boot Stepper Progress Flow -->
+                  <div class="boot-stepper">
+                    <div class="step-item" [class.done]="emulatorLaunchState()?.progress_percent! >= 35" [class.active]="emulatorLaunchState()?.status === 'starting'">
+                      <div class="step-circle">
+                        @if (emulatorLaunchState()?.progress_percent! >= 35) {
+                          <span class="material-symbols-outlined check-icon">check</span>
+                        } @else {
+                          <span class="spinner-tiny"></span>
+                        }
+                      </div>
+                      <span class="step-label">{{ i18n.t('home.emulator.step1') }}</span>
+                    </div>
+
+                    <div class="step-line" [class.done]="emulatorLaunchState()?.progress_percent! >= 35"></div>
+
+                    <div class="step-item" [class.done]="emulatorLaunchState()?.progress_percent! >= 65" [class.active]="emulatorLaunchState()?.status === 'waiting_for_adb'">
+                      <div class="step-circle">
+                        @if (emulatorLaunchState()?.progress_percent! >= 65) {
+                          <span class="material-symbols-outlined check-icon">check</span>
+                        } @else if (emulatorLaunchState()?.status === 'waiting_for_adb') {
+                          <span class="spinner-tiny"></span>
+                        } @else {
+                          <span>2</span>
+                        }
+                      </div>
+                      <span class="step-label">{{ i18n.t('home.emulator.step2') }}</span>
+                    </div>
+
+                    <div class="step-line" [class.done]="emulatorLaunchState()?.progress_percent! >= 65"></div>
+
+                    <div class="step-item" [class.done]="emulatorLaunchState()?.status === 'ready'" [class.active]="emulatorLaunchState()?.status === 'booting' || adbProbe()?.summary === 'Device Booting'">
+                      <div class="step-circle">
+                        @if (emulatorLaunchState()?.status === 'ready') {
+                          <span class="material-symbols-outlined check-icon">check</span>
+                        } @else if (emulatorLaunchState()?.status === 'booting' || adbProbe()?.summary === 'Device Booting') {
+                          <span class="spinner-tiny"></span>
+                        } @else {
+                          <span>3</span>
+                        }
+                      </div>
+                      <span class="step-label">{{ i18n.t('home.emulator.step3') }}</span>
+                    </div>
+
+                    <div class="step-line" [class.done]="emulatorLaunchState()?.status === 'ready'"></div>
+
+                    <div class="step-item" [class.done]="emulatorLaunchState()?.status === 'ready'">
+                      <div class="step-circle">
+                        <span class="material-symbols-outlined check-icon">check_circle</span>
+                      </div>
+                      <span class="step-label">{{ i18n.t('home.emulator.step4') }}</span>
+                    </div>
+                  </div>
+
+                  <!-- Animated Progress Bar -->
+                  <div class="progress-bar-container">
+                    <div class="progress-bar-track">
+                      <div class="progress-bar-fill" [style.width.%]="emulatorLaunchState()?.progress_percent || 25"></div>
+                    </div>
+                    <div class="progress-bar-meta">
+                      <span class="progress-percent">{{ i18n.t('home.emulator.percentComplete', {percent: emulatorLaunchState()?.progress_percent || 25}) }}</span>
+                      <span class="progress-timer">
+                        <span class="material-symbols-outlined timer-icon">timer</span>
+                        {{ i18n.t('home.emulator.elapsed', {seconds: emulatorLaunchState()?.elapsed_seconds || 0}) }}
+                      </span>
+                    </div>
+                  </div>
+
+                  <!-- Helpful Status Notice -->
+                  <div class="boot-tip-banner">
+                    <span class="material-symbols-outlined tip-icon">info</span>
+                    <span>{{ i18n.t('home.emulator.bootTip') }}</span>
+                  </div>
+
+                  <!-- Expandable Console Log Stream -->
+                  @if (showLaunchLogs()) {
+                    <div class="boot-logs-drawer">
+                      <div class="logs-header">
+                        <div class="logs-header-left">
+                          <span class="material-symbols-outlined">terminal</span>
+                          <span>{{ i18n.t('home.emulator.consoleStream') }}</span>
+                        </div>
+                        <button type="button" class="btn-copy-logs" (click)="copyToClipboard(emulatorLaunchState()?.logs?.join('\n') || '', 'boot_logs')">
+                          <span class="material-symbols-outlined">{{ copiedId() === 'boot_logs' ? 'check' : 'content_copy' }}</span>
+                          <span>{{ copiedId() === 'boot_logs' ? i18n.t('common.copied') : i18n.t('home.emulator.copyLogs') }}</span>
+                        </button>
+                      </div>
+                      <pre class="logs-body">@if (emulatorLaunchState()?.logs?.length) {@for (log of emulatorLaunchState()?.logs; track log) {<div class="log-line">{{ log }}</div>}} @else {<div class="log-empty">{{ i18n.t('home.emulator.waitingOutput') }}</div>}</pre>
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+
+            <!-- STATE B-2: EMULATOR LAUNCH FAILED DIAGNOSTIC CARD -->
+            @if (!isDeviceReady() && !isEmulatorLaunching() && emulatorLaunchState()?.status === 'failed') {
+              <div class="emulator-failed-container">
+                <div class="emulator-failed-card">
+                  <div class="failed-header">
+                    <div class="failed-header-left">
+                      <div class="failed-icon-box">
+                        <span class="material-symbols-outlined failed-icon">error</span>
+                      </div>
+                      <div class="failed-titles">
+                        <h4 class="failed-title">{{ i18n.t('home.emulator.failedTitle') }}</h4>
+                        <p class="failed-desc">{{ emulatorLaunchState()?.error || i18n.t('home.emulator.failedDesc') }}</p>
+                      </div>
+                    </div>
+                    <button type="button" class="btn-dismiss-failed" (click)="dismissEmulatorStatus()" [title]="i18n.t('home.emulator.dismissTitle')">
+                      <span class="material-symbols-outlined">close</span>
+                    </button>
+                  </div>
+
+                  @if (emulatorLaunchState()?.logs?.length) {
+                    <div class="failed-logs-box">
+                      <div class="logs-header">
+                        <span>{{ i18n.t('home.emulator.failureLogs') }}</span>
+                        <button type="button" class="btn-copy-logs" (click)="copyToClipboard(emulatorLaunchState()?.logs?.join('\n') || '', 'fail_logs')">
+                          <span class="material-symbols-outlined">{{ copiedId() === 'fail_logs' ? 'check' : 'content_copy' }}</span>
+                          <span>{{ copiedId() === 'fail_logs' ? i18n.t('common.copied') : i18n.t('home.emulator.copyLogs') }}</span>
+                        </button>
+                      </div>
+                      <pre class="failed-logs-pre">@for (log of emulatorLaunchState()?.logs; track log) {<div class="log-line">{{ log }}</div>}</pre>
+                    </div>
+                  }
+
+                  <div class="failed-actions-bar">
+                    @if (emulatorLaunchState()?.avd_name) {
+                      <button type="button" class="btn-retry-launch" [disabled]="isRemoteAdbServer()" (click)="launchAvdEmulator(emulatorLaunchState()!.avd_name!)">
+                        <span class="material-symbols-outlined">refresh</span>
+                        <span>{{ i18n.t('home.emulator.retryLaunch', {name: emulatorLaunchState()?.avd_name}) }}</span>
+                      </button>
+                    }
+                    <button type="button" class="btn-restart-adb-sub" (click)="restartAdbServer()">
+                      <span class="material-symbols-outlined">sync</span>
+                      <span>{{ i18n.t('home.emulator.restartAdbServer') }}</span>
+                    </button>
+                    <button type="button" class="btn-dismiss-flat" (click)="dismissEmulatorStatus()">
+                      <span>{{ i18n.t('home.emulator.dismiss') }}</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            }
+
+            <!-- STATE B-3: NO DEVICE DETECTED / READY TO CONNECT GUIDE -->
+            @if (showConnectionMethods() || (!isDeviceReady() && !isEmulatorLaunching() && adbProbe()?.summary !== 'Device Booting' && adbProbe()?.summary !== 'Device Unauthorized' && adbProbe()?.summary !== 'Device Locked' && adbProbe()?.summary !== 'Lock State Unknown' && adbProbe()?.status !== 'fail' && emulatorLaunchState()?.status !== 'failed')) {
+              <div class="foolproof-guide-container">
+                <!-- Method Selection Nav Cards -->
+                <div class="connection-methods-nav">
+                  <button
+                    type="button"
+                    class="method-nav-card"
+                    [class.active]="activeAdbGuideTab() === 'emulator'"
+                    (click)="setAdbGuideTab('emulator')"
+                  >
+                    <div class="method-card-left">
+                      <div class="method-icon-box">
+                        <span class="material-symbols-outlined">smartphone</span>
+                      </div>
+                      <div class="method-info">
+                        <div class="method-title-row">
+                          <span class="method-title">{{ i18n.t('home.conn.emulator') }}</span>
+                        </div>
+                        <span class="method-desc">
+                          @if (installedAvds().length > 0) {
+                            {{ i18n.t('home.conn.avdAvailable', {count: installedAvds().length}) }}
+                          } @else {
+                            {{ i18n.t('home.conn.launchLocal') }}
+                          }
+                        </span>
+                      </div>
+                    </div>
+                    <div class="method-card-right">
+                      <span class="radio-indicator" [class.checked]="activeAdbGuideTab() === 'emulator'"></span>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    class="method-nav-card"
+                    [class.active]="activeAdbGuideTab() === 'usb'"
+                    (click)="setAdbGuideTab('usb')"
+                  >
+                    <div class="method-card-left">
+                      <div class="method-icon-box">
+                        <span class="material-symbols-outlined">usb</span>
+                      </div>
+                      <div class="method-info">
+                        <div class="method-title-row">
+                          <span class="method-title">{{ i18n.t('home.conn.usb') }}</span>
+                        </div>
+                        <span class="method-desc">{{ i18n.t('home.conn.usbDesc') }}</span>
+                      </div>
+                      </div>
+                      <div class="method-card-right">
+                        <span class="radio-indicator" [class.checked]="activeAdbGuideTab() === 'usb'"></span>
+                      </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    class="method-nav-card"
+                    [class.active]="activeAdbGuideTab() === 'wifi'"
+                    (click)="setAdbGuideTab('wifi')"
+                  >
+                    <div class="method-card-left">
+                      <div class="method-icon-box">
+                        <span class="material-symbols-outlined">wifi</span>
+                      </div>
+                      <div class="method-info">
+                        <div class="method-title-row">
+                          <span class="method-title">{{ i18n.t('home.conn.wifi') }}</span>
+                        </div>
+                        <span class="method-desc">{{ i18n.t('home.conn.wifiDesc') }}</span>
+                      </div>
+                      </div>
+                      <div class="method-card-right">
+                        <span class="radio-indicator" [class.checked]="activeAdbGuideTab() === 'wifi'"></span>
+                      </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    class="method-nav-card"
+                    [class.active]="activeAdbGuideTab() === 'remote'"
+                    (click)="setAdbGuideTab('remote')"
+                  >
+                    <div class="method-card-left">
+                      <div class="method-icon-box">
+                        <span class="material-symbols-outlined">devices</span>
+                      </div>
+                      <div class="method-info">
+                        <div class="method-title-row">
+                          <span class="method-title">{{ i18n.t('home.conn.remote') }}</span>
+                        </div>
+                        <span class="method-desc">{{ i18n.t('home.conn.remoteDesc') }}</span>
+                      </div>
+                    </div>
+                    <div class="method-card-right">
+                      <span class="radio-indicator" [class.checked]="activeAdbGuideTab() === 'remote'"></span>
+                    </div>
+                  </button>
+                </div>
+
+                @if (activeAdbGuideTab() !== 'remote' && isRemoteAdbServer()) {
+                  <div class="active-remote-notice">
+                    <div class="active-remote-copy">
+                      <span class="material-symbols-outlined">hub</span>
+                      <span>
+                        {{ i18n.t('home.conn.remoteActivePre') }}
+                        <strong>{{ adbServerStatus()?.endpoint?.host }}:{{ adbServerStatus()?.endpoint?.port }}</strong>{{ i18n.t('home.conn.remoteActivePost') }}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      class="btn-use-local-adb"
+                      [disabled]="isSwitchingToLocalAdb()"
+                      (click)="switchToLocalAdbServer()"
+                    >
+                      <span class="material-symbols-outlined" [class.spinning]="isSwitchingToLocalAdb()">sync</span>
+                      <span>{{ isSwitchingToLocalAdb() ? i18n.t('home.conn.switching') : i18n.t('home.conn.useLocal') }}</span>
+                    </button>
+                  </div>
+                }
+
+                <!-- Method 1: Emulator -->
+                @if (activeAdbGuideTab() === 'emulator') {
+                  <div class="method-details-panel">
+                    
+                    @if (installedAvds().length > 0) {
+                      <div class="avds-section">
+                        <div class="section-header-bar">
+                          <div class="section-title-group">
+                            <span class="material-symbols-outlined header-icon">devices</span>
+                            <span class="section-title">{{ i18n.t('home.avd.installedTitle') }}</span>
+                            <span class="count-badge">{{ i18n.t('home.avd.available', {count: installedAvds().length}) }}</span>
+                          </div>
+                        </div>
+
+                        <div class="avds-list">
+                          @for (avd of installedAvds(); track avd) {
+                            <div class="avd-card-item">
+                              <div class="avd-item-main">
+                                <div class="avd-avatar">
+                                  <span class="material-symbols-outlined">smartphone</span>
+                                </div>
+                                <div class="avd-meta">
+                                  <div class="avd-heading">
+                                    <span class="avd-name">{{ avd }}</span>
+                                    <span class="avd-type-pill">{{ i18n.t('home.device.virtualDevice') }}</span>
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div class="avd-item-actions">
+                                <button
+                                  type="button"
+                                  class="btn-avd-launch"
+                                  [class.launching]="launchingAvd() === avd || (isEmulatorLaunching() && emulatorLaunchState()?.avd_name === avd)"
+                                  [disabled]="isEmulatorLaunching() || isRemoteAdbServer()"
+                                  (click)="launchAvdEmulator(avd)"
+                                  [title]="isEmulatorLaunching() ? i18n.t('home.avd.launchingTip') : i18n.t('home.avd.launchTip', {name: avd})"
+                                >
+                                  @if (launchingAvd() === avd || (isEmulatorLaunching() && emulatorLaunchState()?.avd_name === avd)) {
+                                    <span class="spinner-icon"></span>
+                                    <span>{{ emulatorLaunchState()?.status === 'booting' ? i18n.t('home.emulator.osBooting') : i18n.t('home.emulator.starting') }} ({{ emulatorLaunchState()?.elapsed_seconds || 0 }}s)</span>
+                                  } @else {
+                                    <span class="material-symbols-outlined action-icon">play_arrow</span>
+                                    <span>{{ i18n.t('home.avd.launch') }}</span>
+                                  }
+                                </button>
+                              </div>
+                            </div>
+                          }
+                        </div>
+                      </div>
+                    } @else {
+                      <div class="emulator-setup-guide-container">
+                        <div class="empty-avd-banner">
+                          <div class="banner-left">
+                            <div class="empty-avd-icon-box">
+                              <span class="material-symbols-outlined">devices_off</span>
+                            </div>
+                            <div class="banner-titles">
+                              <div class="banner-title-row">
+                                <h4 class="empty-title">{{ i18n.t('home.avd.noneTitle') }}</h4>
+                                <div class="os-selector-pills">
+                                  <button type="button" class="os-pill" [class.active]="effectiveOs() === 'linux'"
+                                    (click)="setSelectedOs('linux')">Linux</button>
+                                  <button type="button" class="os-pill" [class.active]="effectiveOs() === 'darwin'"
+                                    (click)="setSelectedOs('darwin')">macOS</button>
+                                  <button type="button" class="os-pill" [class.active]="effectiveOs() === 'windows'"
+                                    (click)="setSelectedOs('windows')">Windows</button>
+                                </div>
+                              </div>
+                              <p class="empty-desc">{{ i18n.t('home.avd.noneDesc') }}</p>
+                            </div>
+                          </div>
+
+                          <div class="mode-switch-pills">
+                            <button
+                              type="button"
+                              class="pill-btn"
+                              [class.active]="emulatorSetupMode() === 'studio'"
+                              (click)="setEmulatorSetupMode('studio')"
+                            >
+                              <span class="material-symbols-outlined pill-icon">desktop_windows</span>
+                              <span>{{ i18n.t('home.avd.studioGui') }}</span>
+                            </button>
+                            <button
+                              type="button"
+                              class="pill-btn"
+                              [class.active]="emulatorSetupMode() === 'cli'"
+                              (click)="setEmulatorSetupMode('cli')"
+                            >
+                              <span class="material-symbols-outlined pill-icon">terminal</span>
+                              <span>{{ i18n.t('home.avd.cli') }}</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        <!-- Option 1: Android Studio Guide -->
+                        @if (emulatorSetupMode() === 'studio') {
+                          <div class="steps-flow-grid emu-flow-grid">
+                            <div class="flow-step-card">
+                              <div class="step-card-header">
+                                <span class="step-number-badge">1</span>
+                                <span class="material-symbols-outlined step-card-icon">download</span>
+                              </div>
+                              <div class="step-card-title">{{ i18n.t('home.avd.s1Title') }}</div>
+                              <div class="step-card-desc">
+                                {{ i18n.t('home.avd.s1DescPre') }} <a href="https://developer.android.com/studio" target="_blank" rel="noopener" class="guide-link">developer.android.com/studio</a> {{ i18n.t('home.avd.s1DescMid') }} {{ effectiveOs() === 'darwin' ? 'macOS' : (effectiveOs() === 'windows' ? 'Windows' : 'Linux') }} {{ i18n.t('home.avd.s1DescPost') }}
+                              </div>
+                            </div>
+
+                            <div class="flow-step-card">
+                              <div class="step-card-header">
+                                <span class="step-number-badge">2</span>
+                                <span class="material-symbols-outlined step-card-icon">developer_mode</span>
+                              </div>
+                              <div class="step-card-title">{{ i18n.t('home.avd.s2Title') }}</div>
+                              <div class="step-card-desc">
+                                {{ i18n.t('home.avd.s2DescPre') }} <strong>More Actions &gt; Virtual Device Manager</strong> {{ i18n.t('home.avd.s2DescMid') }} <strong>Tools &gt; Device Manager</strong>{{ i18n.t('home.avd.s2DescPost') }}
+                              </div>
+                            </div>
+
+                            <div class="flow-step-card">
+                              <div class="step-card-header">
+                                <span class="step-number-badge">3</span>
+                                <span class="material-symbols-outlined step-card-icon">add_circle</span>
+                              </div>
+                              <div class="step-card-title">{{ i18n.t('home.avd.s3Title') }}</div>
+                              <div class="step-card-desc">
+                                {{ i18n.t('home.avd.s3DescPre') }} <strong>Create Device</strong>{{ i18n.t('home.avd.s3DescMid1') }} <strong>Pixel 8</strong>{{ i18n.t('home.avd.s3DescMid2') }} <strong>Android 14 (API 34)</strong>{{ i18n.t('home.avd.s3DescMid3') }} <strong>Finish</strong>{{ i18n.t('home.avd.s3DescPost') }}
+                              </div>
+                            </div>
+
+                            <div class="flow-step-card">
+                              <div class="step-card-header">
+                                <span class="step-number-badge">4</span>
+                                <span class="material-symbols-outlined step-card-icon">play_arrow</span>
+                              </div>
+                              <div class="step-card-title">{{ i18n.t('home.avd.s4Title') }}</div>
+                              <div class="step-card-desc">
+                                {{ i18n.t('home.avd.s4DescPre') }} <strong>Play</strong> {{ i18n.t('home.avd.s4DescPost') }}
+                              </div>
+                            </div>
+                          </div>
+                        }
+
+                        <!-- Option 2: Command Line Guide -->
+                        @if (emulatorSetupMode() === 'cli') {
+                          <div class="cli-steps-list">
+                            <div class="cli-step-item">
+                              <div class="step-badge-num">1</div>
+                              <div class="step-content">
+                                <div class="step-title">{{ emuHypervisorTitle() }}</div>
+                                <p class="step-text">{{ emuHypervisorDesc() }}</p>
+                                <div class="code-box small-box">
+                                  <span class="terminal-prefix">{{ effectiveOs() === 'windows' ? 'PS>' : '$' }}</span>
+                                  <code class="code-text">{{ emuHypervisorCmd() }}</code>
+                                  <button type="button" class="btn-copy-code" [class.copied]="copiedId() === 'emu_kvm'"
+                                    (click)="copyToClipboard(emuHypervisorCmd(), 'emu_kvm')">
+                                    <span class="material-symbols-outlined">{{ copiedId() === 'emu_kvm' ? 'check' : 'content_copy' }}</span>
+                                    <span>{{ copiedId() === 'emu_kvm' ? i18n.t('common.copied') : i18n.t('common.copy') }}</span>
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+
+                            <div class="cli-step-item">
+                              <div class="step-badge-num">2</div>
+                              <div class="step-content">
+                                <div class="step-title">{{ i18n.t('home.avd.cli2Title') }}</div>
+                                <p class="step-text">{{ i18n.t('home.avd.cli2Desc') }}</p>
+                                <div class="code-box small-box">
+                                  <span class="terminal-prefix">{{ effectiveOs() === 'windows' ? 'PS>' : '$' }}</span>
+                                  <code class="code-text">{{ emuSdkInstallCmd() }}</code>
+                                  <button type="button" class="btn-copy-code" [class.copied]="copiedId() === 'emu_sdk'"
+                                    (click)="copyToClipboard(emuSdkInstallCmd(), 'emu_sdk')">
+                                    <span class="material-symbols-outlined">{{ copiedId() === 'emu_sdk' ? 'check' : 'content_copy' }}</span>
+                                    <span>{{ copiedId() === 'emu_sdk' ? i18n.t('common.copied') : i18n.t('common.copy') }}</span>
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+
+                            <div class="cli-step-item">
+                              <div class="step-badge-num">3</div>
+                              <div class="step-content">
+                                <div class="step-title">{{ i18n.t('home.avd.cli3Title') }}</div>
+                                <p class="step-text">{{ i18n.t('home.avd.cli3DescPre') }} <code>Pixel_8_API_34</code>{{ i18n.t('home.avd.cli3DescPost') }}</p>
+                                <div class="code-box small-box">
+                                  <span class="terminal-prefix">{{ effectiveOs() === 'windows' ? 'PS>' : '$' }}</span>
+                                  <code class="code-text">{{ emuCreateAvdCmd() }}</code>
+                                  <button type="button" class="btn-copy-code" [class.copied]="copiedId() === 'emu_create'"
+                                    (click)="copyToClipboard(emuCreateAvdCmd(), 'emu_create')">
+                                    <span class="material-symbols-outlined">{{ copiedId() === 'emu_create' ? 'check' : 'content_copy' }}</span>
+                                    <span>{{ copiedId() === 'emu_create' ? i18n.t('common.copied') : i18n.t('common.copy') }}</span>
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+
+                            <div class="cli-step-item">
+                              <div class="step-badge-num">4</div>
+                              <div class="step-content">
+                                <div class="step-title">{{ i18n.t('home.avd.cli4Title') }}</div>
+                                <p class="step-text">{{ i18n.t('home.avd.cli4DescPre') }} <code>-no-window</code> {{ i18n.t('home.avd.cli4DescPost') }}</p>
+                                <div class="code-box small-box">
+                                  <span class="terminal-prefix">{{ effectiveOs() === 'windows' ? 'PS>' : '$' }}</span>
+                                  <code class="code-text">emulator -avd Pixel_8_API_34 -no-boot-anim</code>
+                                  <button type="button" class="btn-copy-code" [class.copied]="copiedId() === 'emu_run'"
+                                    (click)="copyToClipboard('emulator -avd Pixel_8_API_34 -no-boot-anim', 'emu_run')">
+                                    <span class="material-symbols-outlined">{{ copiedId() === 'emu_run' ? 'check' : 'content_copy' }}</span>
+                                    <span>{{ copiedId() === 'emu_run' ? i18n.t('common.copied') : i18n.t('common.copy') }}</span>
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        }
+                      </div>
+                    }
+
+                  </div>
+                }
+
+                <!-- Method 2: Physical Phone via USB -->
+                @if (activeAdbGuideTab() === 'usb') {
+                  <div class="method-details-panel">
+                    <div class="usb-guide-intro">
+                      <span class="material-symbols-outlined intro-icon">cable</span>
+                      <span>{{ i18n.t('home.usb.intro') }}</span>
+                    </div>
+
+                    <div class="steps-flow-grid">
+                      <div class="flow-step-card">
+                        <div class="step-card-header">
+                          <span class="step-number-badge">1</span>
+                          <span class="material-symbols-outlined step-card-icon">usb</span>
+                        </div>
+                        <div class="step-card-title">{{ i18n.t('home.usb.s1Title') }}</div>
+                        <div class="step-card-desc">{{ i18n.t('home.usb.s1Desc') }}</div>
+                      </div>
+
+                      <div class="flow-step-card">
+                        <div class="step-card-header">
+                          <span class="step-number-badge">2</span>
+                          <span class="material-symbols-outlined step-card-icon">touch_app</span>
+                        </div>
+                        <div class="step-card-title">{{ i18n.t('home.usb.s2Title') }}</div>
+                        <div class="step-card-desc">{{ i18n.t('home.usb.s2DescPre') }} <strong>Settings > About Phone</strong>{{ i18n.t('home.usb.s2DescMid') }} <strong>Build Number</strong> {{ i18n.t('home.usb.s2DescPost') }}</div>
+                      </div>
+
+                      <div class="flow-step-card">
+                        <div class="step-card-header">
+                          <span class="step-number-badge">3</span>
+                          <span class="material-symbols-outlined step-card-icon">toggle_on</span>
+                        </div>
+                        <div class="step-card-title">{{ i18n.t('home.usb.s3Title') }}</div>
+                        <div class="step-card-desc">{{ i18n.t('home.usb.s3DescPre') }} <strong>Settings > Developer Options</strong>{{ i18n.t('home.usb.s3DescMid') }} <strong>USB Debugging</strong> {{ i18n.t('home.usb.s3DescPost') }}
+                        </div>
+                      </div>
+
+                      <div class="flow-step-card">
+                        <div class="step-card-header">
+                          <span class="step-number-badge">4</span>
+                          <span class="material-symbols-outlined step-card-icon">verified_user</span>
+                        </div>
+                        <div class="step-card-title">{{ i18n.t('home.usb.s4Title') }}</div>
+                        <div class="step-card-desc">{{ i18n.t('home.usb.s4DescPre') }} <strong>"Always allow"</strong>{{ i18n.t('home.usb.s4DescMid') }} <strong>Allow</strong> {{ i18n.t('home.usb.s4DescPost') }}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                }
+
+                <!-- Method 3: Wireless ADB -->
+                @if (activeAdbGuideTab() === 'wifi') {
+                  <div class="method-details-panel">
+                    <div class="wifi-guide-intro">
+                      <span class="material-symbols-outlined intro-icon">wifi</span>
+                      <span>{{ i18n.t('home.wifi.intro') }}</span>
+                    </div>
+                  
+                    <!-- Interactive Wi-Fi Connection Generator Box -->
+                    <div class="wifi-interactive-box">
+                      <div class="wifi-form-row">
+                        <div class="wifi-input-col ip-col">
+                          <label class="wifi-label">{{ i18n.t('home.wifi.ipLabel') }}</label>
+                          <div class="wifi-input-wrap">
+                            <span class="material-symbols-outlined wrap-icon">router</span>
+                            <input type="text" class="wifi-input" [ngModel]="wifiHost()" (ngModelChange)="wifiHost.set($event)"
+                              [placeholder]="i18n.t('home.wifi.ipPlaceholder')" spellcheck="false" />
+                          </div>
+                        </div>
+                  
+                        <div class="wifi-input-col port-col">
+                          <label class="wifi-label">{{ i18n.t('home.wifi.portLabel') }}</label>
+                          <div class="wifi-input-wrap">
+                            <span class="material-symbols-outlined wrap-icon">tag</span>
+                            <input type="text" class="wifi-input" [ngModel]="wifiPort()" (ngModelChange)="wifiPort.set($event)"
+                              placeholder="5555" spellcheck="false" />
+                          </div>
+                        </div>
+                  
+                        <div class="wifi-btn-col">
+                          <button type="button" class="btn-wifi-connect" [disabled]="isConnectingWifi() || isRemoteAdbServer() || !wifiHost().trim()"
+                            (click)="connectWifiDevice()">
+                            @if (isConnectingWifi()) {
+                            <span class="material-symbols-outlined spinning">sync</span>
+                            <span>{{ i18n.t('home.wifi.connecting') }}</span>
+                            } @else {
+                            <span class="material-symbols-outlined">bolt</span>
+                            <span>{{ i18n.t('home.wifi.connect') }}</span>
+                            }
+                          </button>
+                        </div>
+                        </div>
+                        
+                        @if (wifiConnectMessage()) {
+                        <div class="wifi-status-alert success">
+                          <span class="material-symbols-outlined">check_circle</span>
+                          <span>{{ wifiConnectMessage() }}</span>
+                        </div>
+                        }
+                        @if (wifiConnectError()) {
+                        <div class="wifi-status-alert error">
+                          <span class="material-symbols-outlined">error</span>
+                          <span>{{ wifiConnectError() }}</span>
+                        </div>
+                        }
+                    </div>
+                  <div class="info-callout-box">
+                    <span class="material-symbols-outlined callout-icon">help_outline</span>
+                    <div class="callout-text">
+                      {{ i18n.t('home.wifi.findIpPre') }} <strong>Settings > Developer Options > Wireless Debugging</strong> {{ i18n.t('home.wifi.findIpPost') }}
+                      </div>
+                    </div>
+                  </div>
+                }
+
+                <!-- Method 4: ADB server on another computer -->
+                @if (activeAdbGuideTab() === 'remote') {
+                  <div class="method-details-panel remote-adb-panel">
+                    <div class="remote-guide-intro">
+                      <span class="material-symbols-outlined intro-icon">hub</span>
+                      <span>{{ i18n.t('home.remote.intro') }}</span>
+                    </div>
+
+                    <div class="remote-adb-interactive-box">
+                      <div class="remote-adb-form-row">
+                        <div class="remote-adb-input-col host-col">
+                          <label class="remote-adb-label" for="remote-adb-host">{{ i18n.t('home.remote.hostLabel') }}</label>
+                          <div class="remote-adb-input-wrap">
+                            <span class="material-symbols-outlined wrap-icon">dns</span>
+                            <input
+                              id="remote-adb-host"
+                              type="text"
+                              class="remote-adb-input"
+                              [ngModel]="remoteAdbHost()"
+                              (ngModelChange)="updateRemoteAdbHost($event)"
+                              placeholder="127.0.0.1"
+                              autocomplete="off"
+                              spellcheck="false"
+                            />
+                          </div>
+                        </div>
+
+                        <div class="remote-adb-input-col port-col">
+                          <label class="remote-adb-label" for="remote-adb-port">{{ i18n.t('home.remote.portLabel') }}</label>
+                          <div class="remote-adb-input-wrap">
+                            <span class="material-symbols-outlined wrap-icon">tag</span>
+                            <input
+                              id="remote-adb-port"
+                              type="text"
+                              inputmode="numeric"
+                              class="remote-adb-input"
+                              [ngModel]="remoteAdbPort()"
+                              (ngModelChange)="updateRemoteAdbPort($event)"
+                              placeholder="5038"
+                              autocomplete="off"
+                              spellcheck="false"
+                            />
+                          </div>
+                        </div>
+
+                        <div class="remote-adb-btn-col">
+                          <button
+                            type="button"
+                            class="btn-remote-adb-connect"
+                            [disabled]="isConnectingRemoteAdb() || isActivatingRemoteAdb() || !remoteAdbHost().trim()"
+                            (click)="connectRemoteAdbServer()"
+                          >
+                            @if (isConnectingRemoteAdb()) {
+                              <span class="material-symbols-outlined spinning">sync</span>
+                              <span>{{ i18n.t('home.remote.checking') }}</span>
+                            } @else {
+                              <span class="material-symbols-outlined">bolt</span>
+                              <span>{{ i18n.t('home.remote.testConnection') }}</span>
+                            }
+                          </button>
+                        </div>
+                      </div>
+
+                      <label class="remember-remote-adb">
+                        <input
+                          type="checkbox"
+                          [ngModel]="rememberRemoteAdb()"
+                          (ngModelChange)="rememberRemoteAdb.set($event)"
+                        />
+                        <span>{{ i18n.t('home.remote.remember') }}</span>
+                      </label>
+
+                      @if (remoteAdbMessage()) {
+                        <div class="remote-adb-status-alert success">
+                          <span class="material-symbols-outlined">check_circle</span>
+                          <span>{{ remoteAdbMessage() }}</span>
+                        </div>
+                      }
+                      @if (remoteAdbError()) {
+                        <div class="remote-adb-status-alert error" role="alert">
+                          <span class="material-symbols-outlined">error</span>
+                          <span>{{ remoteAdbError() }}</span>
+                        </div>
+                      }
+
+                      @if (remoteAdbDevices().length > 0) {
+                        <div class="remote-device-results">
+                          @for (device of remoteAdbDevices(); track device.serial) {
+                            <div class="remote-device-row">
+                              <span class="material-symbols-outlined">phone_android</span>
+                              <div class="remote-device-copy">
+                                <strong>{{ device.model || device.serial }}</strong>
+                                <span>{{ device.serial }}</span>
+                              </div>
+                              <span class="remote-device-state" [class.ready]="device.state === 'device'">
+                                {{ device.state === 'device' ? i18n.t('home.remote.ready') : device.state }}
+                              </span>
+                            </div>
+                          }
+                        </div>
+                      }
+
+                      @if (remoteAdbProbeResult()?.success && !isProbedRemoteAdbActive()) {
+                        <button
+                          type="button"
+                          class="btn-remote-adb-connect btn-use-tested-endpoint"
+                          [disabled]="isActivatingRemoteAdb()"
+                          (click)="activateRemoteAdbServer()"
+                        >
+                          @if (isActivatingRemoteAdb()) {
+                            <span class="material-symbols-outlined spinning">sync</span>
+                            <span>{{ i18n.t('home.remote.connecting') }}</span>
+                          } @else {
+                            <span class="material-symbols-outlined">check</span>
+                            <span>{{ remoteAdbHasReadyDevice() ? i18n.t('home.remote.useConnection') : i18n.t('home.remote.useAnyway') }}</span>
+                          }
+                        </button>
+                      }
+                    </div>
+
+                    <p class="remote-adb-explanation">
+                      {{ i18n.t('home.remote.explanation') }}
+                    </p>
+                  </div>
+                }
+
+              </div>
+            }
+
+            <!-- STATE C: CONNECTED DEVICE IS LOCKED / LOCK STATE UNVERIFIED -->
+            @if (adbProbe()?.status === 'warn' && (adbProbe()?.summary === 'Device Locked' || adbProbe()?.summary === 'Lock State Unknown')) {
+              <div class="device-locked-panel">
+                <div class="device-locked-card">
+                  <span class="material-symbols-outlined alert-icon">lock</span>
+                  <div class="locked-details">
+                    <div class="locked-title">
+                      {{ adbProbe()?.summary === 'Device Locked' ? i18n.t('home.locked.title') : i18n.t('home.locked.unknownTitle') }}
+                    </div>
+                    <div class="locked-desc">
+                      {{ adbProbe()?.description }}
+                    </div>
+                  </div>
+                  <button type="button" class="btn-check-unlock" [disabled]="isRefreshingDiagnostics()" (click)="refreshReadiness()">
+                    <span class="material-symbols-outlined" [class.spinning]="isRefreshingDiagnostics()">refresh</span>
+                    <span>{{ isRefreshingDiagnostics() ? i18n.t('home.locked.checking') : i18n.t('home.locked.checkAgain') }}</span>
+                  </button>
+                </div>
+
+                <!-- Multi-Device Switcher if multiple devices detected -->
+                @if (connectedDevices().length > 1) {
+                  <div class="multi-device-switcher" style="margin-top: 12px;">
+                    <span class="switcher-label">{{ i18n.t('home.device.selectActive') }}</span>
+                    <div class="switcher-chips">
+                      @for (dev of connectedDevices(); track dev.serial) {
+                        <button
+                          type="button"
+                          class="device-chip-btn"
+                          [class.selected]="dev.serial === activeDevice()?.serial"
+                          (click)="selectTargetDevice(dev.serial)"
+                        >
+                          <span class="material-symbols-outlined chip-icon">
+                            phone_android
+                          </span>
+                          <span>{{ dev.model || dev.serial }}</span>
+                          @if (dev.serial === activeDevice()?.serial) {
+                            <span class="active-check">{{ i18n.t('home.device.active') }}</span>
+                          }
+                        </button>
+                      }
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+
+            <!-- STATE C: UNAUTHORIZED DEVICE -->
+            @if (adbProbe()?.status === 'warn' && adbProbe()?.summary === 'Device Unauthorized') {
+              <div class="unauthorized-panel">
+                <div class="unauthorized-card">
+                  <span class="material-symbols-outlined alert-icon">screen_lock_portrait</span>
+                  <div class="unauth-details">
+                    <div class="unauth-title">{{ i18n.t('home.unauth.title') }}</div>
+                    <div class="unauth-desc">
+                      {{ i18n.t('home.unauth.descPre') }} <strong>"Allow USB Debugging"</strong>{{ i18n.t('home.unauth.descPost') }}
+                    </div>
+                  </div>
+                  <button type="button" class="btn-retry-auth" (click)="restartAdbServer()">
+                    <span class="material-symbols-outlined">refresh</span>
+                    <span>{{ isRemoteAdbServer() ? i18n.t('home.device.refreshDevices') : i18n.t('home.unauth.restartCheck') }}</span>
+                  </button>
+                </div>
+              </div>
+            }
+
+            <!-- STATE D: ADB MISSING -->
+            @if (adbProbe()?.status === 'fail') {
+              <div class="adb-missing-panel">
+                <div class="error-msg-box">
+                  <span class="material-symbols-outlined err-icon">error</span>
+                  <div>
+                    <strong>{{ i18n.t('home.adb.notFound') }}</strong> {{ i18n.t('home.adb.notFoundHint') }}
+                  </div>
+                </div>
+
+                <div class="install-commands-row">
+                  <div class="install-card" [class.highlight-os]="effectiveOs() === 'linux'">
+                    <div class="install-os">
+                      <span>Linux (Ubuntu / Debian)</span>
+                      @if (effectiveOs() === 'linux') {
+                      <span class="detected-badge">{{ i18n.t('home.adb.detected') }}</span>
+                      }
+                    </div>
+                    <div class="code-box small-box">
+                      <span class="terminal-prefix">$</span>
+                      <code class="code-text">sudo apt-get install -y adb</code>
+                      <button type="button" class="btn-copy-code" [class.copied]="copiedId() === 'linux_adb'"
+                        (click)="copyToClipboard('sudo apt-get install -y adb', 'linux_adb')">
+                        <span class="material-symbols-outlined">{{ copiedId() === 'linux_adb' ? 'check' : 'content_copy' }}</span>
+                        <span>{{ copiedId() === 'linux_adb' ? i18n.t('common.copied') : i18n.t('common.copy') }}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="install-card" [class.highlight-os]="effectiveOs() === 'darwin'">
+                    <div class="install-os">
+                      <span>macOS (Homebrew)</span>
+                      @if (effectiveOs() === 'darwin') {
+                      <span class="detected-badge">{{ i18n.t('home.adb.detected') }}</span>
+                      }
+                    </div>
+                    <div class="code-box small-box">
+                      <span class="terminal-prefix">$</span>
+                      <code class="code-text">brew install android-platform-tools</code>
+                      <button type="button" class="btn-copy-code" [class.copied]="copiedId() === 'mac_adb'"
+                        (click)="copyToClipboard('brew install android-platform-tools', 'mac_adb')">
+                        <span class="material-symbols-outlined">{{ copiedId() === 'mac_adb' ? 'check' : 'content_copy' }}</span>
+                        <span>{{ copiedId() === 'mac_adb' ? i18n.t('common.copied') : i18n.t('common.copy') }}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="install-card" [class.highlight-os]="effectiveOs() === 'windows'">
+                    <div class="install-os">
+                      <span>Windows (WinGet)</span>
+                      @if (effectiveOs() === 'windows') {
+                      <span class="detected-badge">{{ i18n.t('home.adb.detected') }}</span>
+                      }
+                    </div>
+                    <div class="code-box small-box">
+                      <span class="terminal-prefix">></span>
+                      <code class="code-text">winget install Google.PlatformTools</code>
+                      <button type="button" class="btn-copy-code" [class.copied]="copiedId() === 'win_adb'"
+                        (click)="copyToClipboard('winget install Google.PlatformTools', 'win_adb')">
+                        <span class="material-symbols-outlined">{{ copiedId() === 'win_adb' ? 'check' : 'content_copy' }}</span>
+                        <span>{{ copiedId() === 'win_adb' ? i18n.t('common.copied') : i18n.t('common.copy') }}</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            }
+
+          </div>
+        </div>
+
+        <!-- Ready Banner Footer: Direct One-Click Launch -->
+        @if (isReady()) {
+          <div class="ready-banner-footer">
+            <div class="ready-banner-left">
+              <div class="step-badge step-pass">
+                <span class="material-symbols-outlined step-check-icon">check</span>
+              </div>
+              <div class="ready-text-group">
+                <h4 class="ready-title">{{ i18n.t('home.ready.title') }}</h4>
+                <p class="ready-desc">{{ i18n.t('home.ready.desc') }}</p>
+              </div>
+            </div>
+            <button type="button" class="btn-proceed-launch" (click)="setTab('launcher')">
+              <span>{{ i18n.t('home.tabs.launch') }}</span>
+              <span class="material-symbols-outlined rocket-icon">rocket_launch</span>
+            </button>
+          </div>
+        }
+
+        <!-- Console preferences (persisted on the daemon) -->
+        <div class="guide-card prefs-card">
+          <div class="guide-card-header">
+            <div class="step-badge">
+              <span class="material-symbols-outlined">settings</span>
+            </div>
+            <div class="step-info">
+              <div class="step-title-row">
+                <h3 class="step-title">{{ i18n.t('settings.prefs.title') }}</h3>
+                @if (settingsService.saveState() === 'saving') {
+                  <span class="prefs-save-state">{{ i18n.t('settings.prefs.saving') }}</span>
+                } @else if (settingsService.saveState() === 'saved') {
+                  <span class="prefs-save-state is-saved">{{ i18n.t('settings.prefs.saved') }}</span>
+                } @else if (settingsService.saveState() === 'error') {
+                  <span class="prefs-save-state is-error">{{ i18n.t('settings.prefs.saveError') }}</span>
+                }
+              </div>
+              <p class="step-desc">{{ i18n.t('settings.prefs.desc') }}</p>
+            </div>
+          </div>
+
+          <div class="prefs-body">
+            <div class="pref-row">
+              <div class="pref-label">
+                <span class="pref-name">{{ i18n.t('settings.prefs.language') }}</span>
+                <span class="pref-hint">{{ i18n.t('settings.prefs.languageHint') }}</span>
+              </div>
+              <div class="pref-control lang-choice-group">
+                <button
+                  type="button"
+                  class="lang-choice"
+                  [class.active]="i18n.lang() === 'zh'"
+                  (click)="i18n.setLang('zh')"
+                >{{ i18n.t('settings.prefs.langZh') }}</button>
+                <button
+                  type="button"
+                  class="lang-choice"
+                  [class.active]="i18n.lang() === 'en'"
+                  (click)="i18n.setLang('en')"
+                >{{ i18n.t('settings.prefs.langEn') }}</button>
+              </div>
+            </div>
+
+            <div class="pref-row">
+              <div class="pref-label">
+                <span class="pref-name">{{ i18n.t('settings.prefs.screenOff') }}</span>
+                <span class="pref-hint">{{ i18n.t('settings.prefs.screenOffHint') }}</span>
+              </div>
+              <div class="pref-control">
+                <button
+                  type="button"
+                  class="switch"
+                  role="switch"
+                  [attr.aria-checked]="screenOff()"
+                  [class.on]="screenOff()"
+                  (click)="screenOff.set(!screenOff())"
+                >
+                  <span class="switch-thumb"></span>
+                </button>
+              </div>
+            </div>
+
+            <div class="pref-row">
+              <div class="pref-label">
+                <span class="pref-name">{{ i18n.t('settings.prefs.unlockPin') }}</span>
+                <span class="pref-hint">{{ i18n.t('settings.prefs.unlockPinHint') }}</span>
+              </div>
+              <div class="pref-control">
+                <input
+                  type="password"
+                  class="pref-input"
+                  autocomplete="off"
+                  inputmode="numeric"
+                  [value]="unlockPin()"
+                  (input)="unlockPin.set($any($event.target).value.trim())"
+                />
+                <button
+                  type="button"
+                  class="pref-inline-btn"
+                  [disabled]="isTestingUnlock()"
+                  (click)="testUnlock()"
+                >{{ i18n.t('settings.prefs.unlockTest') }}</button>
+                @if (unlockTestMessage()) {
+                  <span class="unlock-test-result">{{ unlockTestMessage() }}</span>
+                }
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </section>
+    }
+
+    <!-- ========================================================================= -->
+    <!-- VIEW 2: TASK EXECUTION LAUNCHER (UNIFIED SCULPTURED COMPOSER)            -->
+    <!-- ========================================================================= -->
+    @if (activeTab() === 'launcher') {
+      <section class="task-launcher-view">
+
+        <!-- Prerequisites Drop Alert if any blocker probe is not passing -->
+        @if (hasReadinessReport() && !isReady()) {
+          <div class="launcher-warning-bar" (click)="setTab('diagnostics')">
+            <span class="material-symbols-outlined warn-icon">{{ adbProbe()?.summary === 'Device Locked' ? 'lock' : 'warning' }}</span>
+            <span>
+              {{ adbProbe()?.summary === 'Device Locked'
+                ? i18n.t('home.launcher.lockedWarning')
+                : i18n.t('home.launcher.prereqWarning') }}
+            </span>
+            <span class="material-symbols-outlined arrow">arrow_forward</span>
+          </div>
+        }
+
+        <!-- Task composer -->
+        <div class="composer-card" [class.is-pro-active]="selectedProfile() === 'pro'">
+          
+          <!-- Smart Intent Recommendation Strip (if detected) -->
+          @if (showIntentSuggestion()) {
+            <div class="intent-suggestion-strip">
+              <div class="suggestion-left">
+                <span class="material-symbols-outlined sparkle-icon">auto_awesome</span>
+                <span class="suggestion-text">
+                  {{ i18n.t('home.launcher.intentPre') }} <strong>{{ i18n.t('home.launcher.intentProMode') }}</strong>
+                </span>
+              </div>
+              <button type="button" class="btn-switch-pro" (click)="setProfile('pro')">
+                <span>{{ i18n.t('home.launcher.switchToPro') }}</span>
+                <span class="material-symbols-outlined btn-arrow">arrow_forward</span>
+              </button>
+            </div>
+          }
+
+          <!-- Borderless task input -->
+          <div class="composer-input-area">
+            <textarea
+              id="task-input-field"
+              class="composer-textarea"
+              rows="3"
+              [(ngModel)]="taskGoal"
+              [disabled]="isSubmitting()"
+              [placeholder]="i18n.t('home.task.placeholder')"
+              (keydown.control.enter)="runTask()"
+              (keydown.meta.enter)="runTask()"
+            ></textarea>
+          </div>
+
+          <!-- Contextual Model Descriptor Strip (Clean & Unified for Flash & Pro) -->
+          <div class="composer-model-descriptor" [class.is-pro]="selectedProfile() === 'pro'">
+            <div class="descriptor-icon-wrap">
+              <span class="material-symbols-outlined">{{ selectedProfile() === 'flash' ? 'bolt' : 'psychology' }}</span>
+            </div>
+            <div class="descriptor-body">
+              @if (selectedProfile() === 'flash') {
+                <p class="desc-line">
+                  <span class="mode-name">Flash</span>
+                  <span class="bullet">·</span>
+                  <span>{{ i18n.t('home.launcher.flashDescPre') }} <strong>{{ i18n.t('home.launcher.flashDescSpeed') }}</strong> {{ i18n.t('home.launcher.flashDescPost') }}</span>
+                  <span class="limitation-tag">{{ i18n.t('home.launcher.flashLimitation') }}</span>
+                </p>
+              } @else {
+                <p class="desc-line">
+                  <span class="mode-name">Pro</span>
+                  <span class="bullet">·</span>
+                  <span>{{ i18n.t('home.launcher.proDescPre') }} <strong>{{ i18n.t('home.launcher.proDescSteps') }}</strong>{{ i18n.t('home.launcher.proDescMid') }}<strong>{{ i18n.t('home.launcher.proDescLatency') }}</strong>{{ i18n.t('home.launcher.proDescPost') }}</span>
+                </p>
+              }
+            </div>
+          </div>
+
+          <!-- Error Banner if any -->
+          @if (errorMessage()) {
+            <div class="error-banner">
+              <span class="material-symbols-outlined error-icon">error</span>
+              <span>{{ errorMessage() }}</span>
+            </div>
+          }
+
+          <!-- Composer Bottom Action Bar -->
+          <div class="composer-action-bar">
+            <div class="bar-left">
+              <!-- Frosted Glass Architecture Toggle Capsule -->
+              <div class="model-toggle-capsule">
+                <button
+                  type="button"
+                  class="model-toggle-btn btn-flash"
+                  [class.active]="selectedProfile() === 'flash'"
+                  (click)="setProfile('flash')"
+                  [title]="i18n.t('home.launcher.flashTitle')"
+                >
+                  <span class="material-symbols-outlined btn-icon">bolt</span>
+                  <span class="btn-text">Flash</span>
+                </button>
+                <button
+                  type="button"
+                  class="model-toggle-btn btn-pro"
+                  [class.active]="selectedProfile() === 'pro'"
+                  (click)="setProfile('pro')"
+                  [title]="i18n.t('home.launcher.proTitle')"
+                >
+                  <span class="material-symbols-outlined btn-icon">psychology</span>
+                  <span class="btn-text">Pro</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="bar-right">
+              @if (taskGoal().length > 0) {
+                <span class="char-count">{{ i18n.t('home.launcher.charCount', { count: taskGoal().length }) }}</span>
+              }
+
+              <!-- Run Button -->
+              <button
+                type="button"
+                class="btn-run-composer"
+                [class.btn-run-pro]="selectedProfile() === 'pro'"
+                [disabled]="!taskGoal().trim() || isSubmitting() || !isReady()"
+                [title]="!isReady() ? (adbProbe()?.summary === 'Device Locked' ? i18n.t('home.launcher.unlockTitle') : i18n.t('home.launcher.setupTitle')) : i18n.t('home.launcher.runTitle')"
+                (click)="runTask()"
+              >
+                @if (isSubmitting()) {
+                  <span class="spinner"></span><span>{{ i18n.t('home.launcher.starting') }}</span>
+                } @else {
+                  <span class="material-symbols-outlined run-icon">play_arrow</span><span>{{ i18n.t('home.launcher.runTask') }}</span>
+                }
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pro Mode Standalone Expected Output Card (Clean & Minimalist) -->
+        @if (selectedProfile() === 'pro') {
+          <div class="pro-outputter-standalone-card">
+            <div class="outputter-card-header">
+              <span class="outputter-title">{{ i18n.t('home.outputter.title') }}</span>
+              <span class="outputter-optional-tag">{{ i18n.t('home.outputter.optional') }}</span>
+            </div>
+
+            <div class="outputter-input-wrapper">
+              <input
+                type="text"
+                class="outputter-standalone-input"
+                [ngModel]="expectedOutput()"
+                (ngModelChange)="expectedOutput.set($event)"
+                [placeholder]="i18n.t('home.outputter.placeholder')"
+                spellcheck="false"
+              />
+              @if (expectedOutput().trim()) {
+                <button
+                  type="button"
+                  class="btn-clear-standalone"
+                  (click)="expectedOutput.set('')"
+                  [title]="i18n.t('home.outputter.clearTitle')"
+                >
+                  <span class="material-symbols-outlined">close</span>
+                </button>
+              }
+            </div>
+          </div>
+
+          <!-- Pro Mode Tuning Card: verification depth & explorer perception sliders -->
+          <div class="pro-tuning-card" [class.tip-open]="activeTuningTip() !== null">
+            <div class="tuning-card-header">
+              <span class="tuning-title">{{ i18n.t('home.tuning.proSettings') }}</span>
+              @if (!isTuningDefault()) {
+                <button type="button" class="btn-tuning-reset" (click)="resetTuning()" [title]="i18n.t('home.tuning.resetTitle')">{{ i18n.t('home.tuning.reset') }}</button>
+              }
+            </div>
+
+            <div class="tuning-sliders">
+              @for (slider of tuningSliders(); track slider.kind) {
+                <div
+                  class="tuning-slider"
+                  [class.verify]="slider.kind === 'verify'"
+                  [class.explore]="slider.kind === 'explore'"
+                  [class.dragging]="activeTuningTip() === slider.kind"
+                  [style.--pct]="slider.fraction"
+                >
+                  <div class="slider-head">
+                    <span class="slider-name">{{ slider.name }}</span>
+                    <span class="slider-value">{{ slider.level.label }}</span>
+                  </div>
+                  <div class="slider-ends" aria-hidden="true">
+                    <span>{{ slider.ends[0] }}</span>
+                    <span>{{ slider.ends[1] }}</span>
+                  </div>
+
+                  <div
+                    class="slider-track-wrap"
+                    (pointerenter)="showTuningTip(slider.kind)"
+                    (pointerleave)="hideTuningTip(slider.kind)"
+                  >
+                    <div class="slider-rail" aria-hidden="true">
+                      <div class="slider-fill"></div>
+                      @for (lvl of slider.ladder; track lvl.id; let i = $index) {
+                        <span
+                          class="slider-notch"
+                          [class.reached]="i <= slider.index"
+                          [style.--n]="notchFraction(i, slider.ladder.length)"
+                        ></span>
+                      }
+                      @if (slider.index === slider.ladder.length - 1) {
+                        <!-- Re-created each time the thumb reaches the end, so the spread replays. -->
+                        <div class="slider-solid"></div>
+                        <svg class="slider-dither" width="100%" height="6" aria-hidden="true">
+                          @for (px of ditherPixels; track $index) {
+                            <rect
+                              [attr.x]="px.x + '%'"
+                              [attr.y]="px.y"
+                              width="2"
+                              height="2"
+                              [style.opacity]="px.opacity"
+                              [style.animation-delay.ms]="px.delay"
+                            />
+                          }
+                        </svg>
+                      }
+                    </div>
+                    <div class="slider-thumb" aria-hidden="true"></div>
+                    @if (slider.index === slider.ladder.length - 1) {
+                      <span class="thumb-ripple" aria-hidden="true"></span>
+                    }
+                    <input
+                      type="range"
+                      class="slider-input"
+                      min="0"
+                      [max]="slider.ladder.length - 1"
+                      step="1"
+                      [value]="slider.index"
+                      (input)="setTuningIndex(slider.kind, $any($event.target).value)"
+                      (focus)="showTuningTip(slider.kind)"
+                      (blur)="hideTuningTip(slider.kind)"
+                      [attr.aria-label]="slider.name"
+                      [attr.aria-valuetext]="slider.level.label + ': ' + slider.level.tagline"
+                    />
+
+                    @if (activeTuningTip() === slider.kind) {
+                      <div class="tuning-tip-arrow" aria-hidden="true"></div>
+                      <div class="tuning-tip" role="tooltip">
+                        <div class="tip-heading">
+                          <span class="tip-title">{{ slider.level.label }}</span>
+                          <span class="tip-latency">{{ slider.level.latency }}</span>
+                        </div>
+                        <p class="tip-tagline">{{ slider.level.tagline }}</p>
+                        <div class="tip-section">
+                          <span class="tip-section-title">{{ i18n.t('home.tuning.whatHappens') }}</span>
+                          <ul>
+                            @for (line of slider.level.runs; track $index) {
+                              <li>{{ line }}</li>
+                            }
+                          </ul>
+                        </div>
+                        @if (slider.level.skips?.length) {
+                          <div class="tip-section skips">
+                            <span class="tip-section-title">{{ i18n.t('home.tuning.notIncluded') }}</span>
+                            <ul>
+                              @for (line of slider.level.skips; track $index) {
+                                <li>{{ line }}</li>
+                              }
+                            </ul>
+                          </div>
+                        }
+                        <div class="tip-best">
+                          <span class="tip-section-title">{{ i18n.t('home.tuning.useItFor') }}</span>
+                          <span>{{ slider.level.bestFor }}</span>
+                        </div>
+                      </div>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          </div>
+        }
+
+        <!-- Recommended Tasks Hub (Clean & Direct) -->
+        <div class="smart-suggestions-container">
+          <!-- Header Bar: Clean Category Tabs & Shuffle -->
+          <div class="suggestions-header-bar">
+            <div class="header-left">
+              <div class="section-label">
+                <span class="material-symbols-outlined section-icon">auto_awesome</span>
+                <span class="label-text">{{ i18n.t('home.recommended.title') }}</span>
+              </div>
+
+              <!-- Filter Tabs -->
+              <div class="category-tabs-group">
+                <button
+                  type="button"
+                  class="cat-tab-btn"
+                  [class.active]="selectedCategory() === 'all'"
+                  (click)="setCategory('all')"
+                >
+                  <span>{{ i18n.t('home.recommended.all') }}</span>
+                </button>
+
+                <button
+                  type="button"
+                  class="cat-tab-btn cat-flash"
+                  [class.active]="selectedCategory() === 'flash'"
+                  (click)="setCategory('flash')"
+                >
+                  <span class="material-symbols-outlined tab-mini-icon">bolt</span>
+                  <span>Flash</span>
+                </button>
+
+                <button
+                  type="button"
+                  class="cat-tab-btn cat-pro"
+                  [class.active]="selectedCategory() === 'pro'"
+                  (click)="setCategory('pro')"
+                >
+                  <span class="material-symbols-outlined tab-mini-icon">psychology</span>
+                  <span>Pro</span>
+                </button>
+
+                <button
+                  type="button"
+                  class="cat-tab-btn"
+                  [class.active]="selectedCategory() === 'cross_app'"
+                  (click)="setCategory('cross_app')"
+                >
+                  <span class="material-symbols-outlined tab-mini-icon">sync_alt</span>
+                  <span>{{ i18n.t('home.recommended.multiApp') }}</span>
+                </button>
+
+                <button
+                  type="button"
+                  class="cat-tab-btn"
+                  [class.active]="selectedCategory() === 'monitor'"
+                  (click)="setCategory('monitor')"
+                >
+                  <span class="material-symbols-outlined tab-mini-icon">monitoring</span>
+                  <span>{{ i18n.t('home.recommended.monitor') }}</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="header-right">
+              <button type="button" class="btn-shuffle-suggestions" (click)="shuffleSuggestions()" [title]="i18n.t('home.recommended.discoverTitle')">
+                <span class="material-symbols-outlined shuffle-icon">shuffle</span>
+                <span>{{ i18n.t('home.recommended.shuffle') }}</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Suggestions Grid -->
+          <div class="suggestions-cards-grid">
+            @for (item of filteredSuggestions(); track item.id) {
+              <div
+                class="suggestion-card"
+                [class.is-pro-card]="item.profile === 'pro'"
+                [class.is-flash-card]="item.profile === 'flash'"
+                (click)="applySuggestion(item)"
+              >
+                <!-- Top Row: App Icon + Name + Mode Badge -->
+                <div class="card-top-row">
+                  <div class="app-icons-cluster">
+                    @for (app of item.apps; track app.name) {
+                      <div class="app-icon-badge" [title]="appName(app)">
+                        <span class="material-symbols-outlined">{{ app.icon }}</span>
+                      </div>
+                    }
+                    <span class="app-names-label">{{ getAppNamesDisplay(item.apps) }}</span>
+                  </div>
+
+                  <span class="mode-badge" [class.mode-pro]="item.profile === 'pro'" [class.mode-flash]="item.profile === 'flash'"
+                    [title]="item.profile === 'pro' ? i18n.t('home.recommended.usesPro') : i18n.t('home.recommended.usesFlash')">
+                    {{ item.profile === 'pro' ? 'Pro' : 'Flash' }}
+                  </span>
+                </div>
+
+                <!-- Middle Content: Title + Description -->
+                <div class="card-body">
+                  <h4 class="card-title">{{ taskText(item, 'title') }}</h4>
+                  <p class="card-desc">{{ taskText(item, 'description') }}</p>
+                </div>
+
+                <!-- Bottom Footer Row: Tag & Action -->
+                <div class="card-footer-row">
+                  <span class="tag-pill">{{ taskText(item, 'tag') }}</span>
+                  <div class="use-prompt-action">
+                    <span>{{ i18n.t('home.recommended.use') }}</span>
+                    <span class="material-symbols-outlined action-arrow">arrow_forward</span>
+                  </div>
+                </div>
+              </div>
+            }
+          </div>
+        </div>
+
+
+      </section>
+    }
+
+  </main>
+</div>
