@@ -21,6 +21,8 @@ base64 = "0.22"
 sysinfo = "0.32"  # 采集机器码
 dirs = "5"        # %APPDATA% 等
 anyhow = "1"
+reqwest = { version = "0.12", features = ["blocking"] }
+tokio = { version = "1", features = ["rt-multi-thread"] }
 
 [features]
 custom-protocol = ["tauri/custom-protocol"]
