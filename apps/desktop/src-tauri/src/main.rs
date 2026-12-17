@@ -16,6 +16,8 @@ use std::time::Duration;
 use anyhow::{Context, Result};
 use tauri::{Emitter, Manager};
 
+mod license;
+
 /// 全局持有的后端进程句柄
 struct BackendHandle(Mutex<Option<Child>>);
 
@@ -105,10 +107,80 @@ fn build_backend_command(exe: &PathBuf, port: u16) -> Command {
     cmd
 }
 
+// ===== 注册码相关命令 =====
+
+/// 返回给前端的注册码状态
+#[derive(serde::Serialize)]
+struct LicenseStatus {
+    valid: bool,
+    machine_code: String,
+    expiry: Option<u64>,
+    message: String,
+}
+
+fn license_file_path(app: &tauri::AppHandle) -> Result<PathBuf> {
+    let config_dir = app
+        .path()
+        .app_config_dir()
+        .context("无法定位配置目录")?;
+    std::fs::create_dir_all(&config_dir).ok();
+    Ok(config_dir.join("license.txt"))
+}
+
+#[tauri::command]
+fn cmd_get_machine_code() -> String {
+    license::get_machine_code()
+}
+
+#[tauri::command]
+fn cmd_get_license_status(app: tauri::AppHandle) -> LicenseStatus {
+    let machine_code = license::get_machine_code();
+    let license_code = license_file_path(&app).ok().and_then(|p| std::fs::read_to_string(p).ok());
+    match license_code {
+        Some(code) => match license::verify_license(&code) {
+            Ok(expiry) => LicenseStatus {
+                valid: true,
+                machine_code,
+                expiry: Some(expiry),
+                message: "已激活".into(),
+            },
+            Err(e) => LicenseStatus {
+                valid: false,
+                machine_code,
+                expiry: None,
+                message: e.to_string(),
+            },
+        },
+        None => LicenseStatus {
+            valid: false,
+            machine_code,
+            expiry: None,
+            message: "未激活".into(),
+        },
+    }
+}
+
+#[tauri::command]
+fn cmd_activate_license(app: tauri::AppHandle, code: String) -> Result<LicenseStatus, String> {
+    let expiry = license::verify_license(&code).map_err(|e| e.to_string())?;
+    let path = license_file_path(&app).map_err(|e| e.to_string())?;
+    std::fs::write(&path, code.trim()).map_err(|e| e.to_string())?;
+    Ok(LicenseStatus {
+        valid: true,
+        machine_code: license::get_machine_code(),
+        expiry: Some(expiry),
+        message: "激活成功".into(),
+    })
+}
+
 fn main() {
     tauri::Builder::default()
         .manage(BackendHandle(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![])
+        .invoke_handler(tauri::generate_handler![
+            cmd_get_machine_code,
+            cmd_get_license_status,
+            cmd_activate_license,
+        ])
         .setup(|app| {
             let app_handle = app.handle().clone();
             let port = pick_free_port();
