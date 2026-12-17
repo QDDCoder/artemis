@@ -1,0 +1,38 @@
+<div class="activation-container">
+  <div class="activation-card">
+    <h1>Artemis 桌面版</h1>
+    <p class="subtitle">设备自动化控制平台</p>
+
+    @if (activated) {
+      <div class="success">
+        <div class="check">✓</div>
+        <p>{{ status }}</p>
+      </div>
+    } @else {
+      <div class="machine-code-section">
+        <label>本机机器码</label>
+        <div class="machine-code-row">
+          <code class="machine-code">{{ machineCode }}</code>
+          <button class="btn-secondary" (click)="copyMachineCode()">复制</button>
+        </div>
+        <p class="hint">将机器码发送给分发方获取注册码</p>
+      </div>
+
+      <div class="license-section">
+        <label>注册码</label>
+        <textarea
+          [(ngModel)]="licenseCode"
+          placeholder="粘贴注册码..."
+          rows="4"
+          [disabled]="activating"
+        ></textarea>
+        @if (error) {
+          <p class="error">{{ error }}</p>
+        }
+        <button class="btn-primary" (click)="activate()" [disabled]="activating">
+          {{ activating ? '验证中...' : '激活' }}
+        </button>
+      </div>
+    }
+  </div>
+</div>

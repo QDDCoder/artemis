@@ -18,26 +18,15 @@ use tauri::{Emitter, Manager};
 
 mod license;
 
+const BACKEND_PORT: u16 = 18765;
+const BACKEND_URL: &str = "http://127.0.0.1:18765/";
+
 /// 全局持有的后端进程句柄
 struct BackendHandle(Mutex<Option<Child>>);
-
-/// 后端启动信息，通过事件传给前端
-#[derive(Clone, serde::Serialize)]
-struct BackendReady {
-    port: u16,
-}
 
 #[derive(Clone, serde::Serialize)]
 struct BackendError {
     message: String,
-}
-
-/// 选一个空闲端口
-fn pick_free_port() -> u16 {
-    use std::net::TcpListener;
-    TcpListener::bind("127.0.0.1:0")
-        .map(|l| l.local_addr().unwrap().port())
-        .unwrap_or(8000)
 }
 
 /// 轮询后端健康检查，最多等待 timeout 秒
@@ -60,7 +49,7 @@ fn wait_for_backend(port: u16, timeout: Duration) -> Result<()> {
 }
 
 /// 解析后端可执行文件路径
-/// 优先级：TAURI_DEV_BACKEND 环境变量 > 打包后的 resources/backend
+/// 优先级：TAURI_DEV_BACKEND 环境变量 > resources/dist/artemis-desktop
 fn resolve_backend_exe(app: &tauri::AppHandle) -> Result<PathBuf> {
     // 开发模式：通过环境变量指定（frozen 二进制或 venv python）
     if let Ok(dev_backend) = env::var("TAURI_DEV_BACKEND") {
@@ -69,17 +58,17 @@ fn resolve_backend_exe(app: &tauri::AppHandle) -> Result<PathBuf> {
             return Ok(p);
         }
     }
-    // 生产模式：打包在 resources/backend/ 下
-    let resource_dir = app
-        .path()
-        .resource_dir()
-        .context("无法定位资源目录")?;
+    // 生产模式：sidecar 映射到 resources/dist/artemis-desktop/
+    let resource_dir = app.path().resource_dir().context("无法定位资源目录")?;
     let exe_name = if cfg!(windows) {
         "artemis-desktop.exe"
     } else {
         "artemis-desktop"
     };
-    Ok(resource_dir.join("dist").join("artemis-desktop").join(exe_name))
+    Ok(resource_dir
+        .join("dist")
+        .join("artemis-desktop")
+        .join(exe_name))
 }
 
 /// 组装启动后端的命令
@@ -104,6 +93,11 @@ fn build_backend_command(exe: &PathBuf, port: u16) -> Command {
         &port.to_string(),
         "--no-open",
     ]);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x08000000);
+    }
     cmd
 }
 
@@ -119,10 +113,7 @@ struct LicenseStatus {
 }
 
 fn license_file_path(app: &tauri::AppHandle) -> Result<PathBuf> {
-    let config_dir = app
-        .path()
-        .app_config_dir()
-        .context("无法定位配置目录")?;
+    let config_dir = app.path().app_config_dir().context("无法定位配置目录")?;
     std::fs::create_dir_all(&config_dir).ok();
     Ok(config_dir.join("license.txt"))
 }
@@ -135,7 +126,9 @@ fn cmd_get_machine_code() -> String {
 #[tauri::command]
 fn cmd_get_license_status(app: tauri::AppHandle) -> LicenseStatus {
     let machine_code = license::get_machine_code();
-    let license_code = license_file_path(&app).ok().and_then(|p| std::fs::read_to_string(p).ok());
+    let license_code = license_file_path(&app)
+        .ok()
+        .and_then(|p| std::fs::read_to_string(p).ok());
     match license_code {
         Some(code) => match license::verify_license(&code) {
             Ok(expiry) => LicenseStatus {
@@ -174,6 +167,11 @@ fn cmd_activate_license(app: tauri::AppHandle, code: String) -> Result<LicenseSt
 }
 
 fn main() {
+    let mut context = tauri::generate_context!();
+    context.config_mut().build.frontend_dist = Some(tauri::utils::config::FrontendDist::Url(
+        BACKEND_URL.parse().expect("invalid backend URL"),
+    ));
+
     tauri::Builder::default()
         .manage(BackendHandle(Mutex::new(None)))
         .invoke_handler(tauri::generate_handler![
@@ -183,67 +181,101 @@ fn main() {
         ])
         .setup(|app| {
             let app_handle = app.handle().clone();
-            let port = pick_free_port();
+            let port = BACKEND_PORT;
 
             // 解析后端可执行文件
             let backend_exe = match resolve_backend_exe(&app_handle) {
                 Ok(p) => p,
                 Err(e) => {
                     eprintln!("无法定位后端: {e}");
-                    app_handle.emit("backend-error", BackendError {
-                        message: format!("无法定位后端可执行文件: {e}"),
-                    })?;
+                    app_handle.emit(
+                        "backend-error",
+                        BackendError {
+                            message: format!("无法定位后端可执行文件: {e}"),
+                        },
+                    )?;
                     return Ok(());
                 }
             };
 
             // 注入工具链路径（生产模式下 resources/tools）
             if let Ok(res_dir) = app_handle.path().resource_dir() {
-                let tools = res_dir.join("dist").join("artemis-desktop").join("resources").join("tools");
-                env::set_var("ARTEMIS_ADB_PATH", tools.join("platform-tools").join(if cfg!(windows) { "adb.exe" } else { "adb" }));
-                env::set_var("ARTEMIS_SCRCPY_PATH", tools.join("scrcpy").join(if cfg!(windows) { "scrcpy.exe" } else { "scrcpy" }));
+                let tools = res_dir.join("resources").join("tools");
+                env::set_var(
+                    "ARTEMIS_ADB_PATH",
+                    tools.join("platform-tools").join(if cfg!(windows) {
+                        "adb.exe"
+                    } else {
+                        "adb"
+                    }),
+                );
+                env::set_var(
+                    "ARTEMIS_SCRCPY_PATH",
+                    tools.join("scrcpy").join(if cfg!(windows) {
+                        "scrcpy.exe"
+                    } else {
+                        "scrcpy"
+                    }),
+                );
             }
 
             // 拉起后端
             let mut cmd = build_backend_command(&backend_exe, port);
-            cmd.stdout(Stdio::null())
-                .stderr(Stdio::null());
+            cmd.stdout(Stdio::null()).stderr(Stdio::null());
 
             let child = match cmd.spawn() {
                 Ok(c) => c,
                 Err(e) => {
                     eprintln!("启动后端失败: {e}");
-                    app_handle.emit("backend-error", BackendError {
-                        message: format!("启动后端失败: {e}"),
-                    })?;
+                    app_handle.emit(
+                        "backend-error",
+                        BackendError {
+                            message: format!("启动后端失败: {e}"),
+                        },
+                    )?;
                     return Ok(());
                 }
             };
 
             let pid = child.id();
-            app_handle.state::<BackendHandle>().0.lock().unwrap().replace(child);
-            println!("[artemis-desktop] backend started: pid={pid}, port={port}, exe={}", backend_exe.display());
+            app_handle
+                .state::<BackendHandle>()
+                .0
+                .lock()
+                .unwrap()
+                .replace(child);
+            println!(
+                "[artemis-desktop] backend started: pid={pid}, port={port}, exe={}",
+                backend_exe.display()
+            );
 
-            // 等待后端就绪
-            let wait_port = port;
-            let app_clone = app_handle.clone();
-            std::thread::spawn(move || {
-                match wait_for_backend(wait_port, Duration::from_secs(30)) {
-                    Ok(()) => {
-                        println!("[artemis-desktop] backend ready on port {}", wait_port);
-                        let _ = app_clone.emit("backend-ready", BackendReady { port: wait_port });
-                        // 显示主窗口并导航到后端
-                        if let Some(window) = app_clone.get_webview_window("main") {
-                            let _ = window.show();
-                            let _ = window.navigate(format!("http://127.0.0.1:{}/", wait_port).parse().unwrap());
-                        }
-                    }
-                    Err(e) => {
-                        eprintln!("[artemis-desktop] backend failed: {e}");
-                        let _ = app_clone.emit("backend-error", BackendError { message: e.to_string() });
-                    }
+            // 同步等待后端就绪（最多 30 秒）
+            match wait_for_backend(port, Duration::from_secs(30)) {
+                Ok(()) => {
+                    println!("[artemis-desktop] backend ready on port {}", port);
                 }
-            });
+                Err(e) => {
+                    eprintln!("[artemis-desktop] backend failed: {e}");
+                    app_handle.emit(
+                        "backend-error",
+                        BackendError {
+                            message: e.to_string(),
+                        },
+                    )?;
+                    return Ok(());
+                }
+            }
+
+            // 编程式创建主窗口，直接加载后端 URL
+            let _webview = tauri::WebviewWindowBuilder::new(
+                &app_handle,
+                "main",
+                tauri::WebviewUrl::External(BACKEND_URL.parse().unwrap()),
+            )
+            .title("Artemis")
+            .inner_size(1280.0, 800.0)
+            .min_inner_size(1024.0, 640.0)
+            .build()?;
 
             Ok(())
         })
@@ -257,6 +289,6 @@ fn main() {
                 }
             }
         })
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running tauri application");
 }

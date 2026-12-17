@@ -1,0 +1,10 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main-ipc",
+  "description": "Allow localhost backend served pages to use Tauri IPC for license and window commands",
+  "windows": ["main"],
+  "permissions": ["core:default", "allow-license-commands"],
+  "remote": {
+    "urls": ["http://127.0.0.1:18765/*"]
+  }
+}

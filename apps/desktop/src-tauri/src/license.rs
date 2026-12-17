@@ -1,6 +1,7 @@
 // 注册码系统：机器码采集 + Ed25519 验签
 //
-// 机器码 = SHA256(CPU型号 + 主板序列号 + 磁盘序列号 + 主机名) 的前 16 字节 hex
+// 机器码 = SHA256(平台硬件标识 + 主机名) 的前 16 字节 hex
+// Windows 使用注册表 MachineGuid；Linux 使用 CPU、主板和磁盘序列号。
 // 注册码格式: BASE64( machine_code | expiry_unix | ed25519_signature )
 //   其中 machine_code 为 32 字符 hex，expiry 为 10 位数字，签名为 64 字节
 
@@ -52,6 +53,33 @@ pub fn get_machine_code() -> String {
                     hasher.update(wwid.trim().as_bytes());
                 }
                 break;
+            }
+        }
+    }
+
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+
+        if let Ok(output) = std::process::Command::new("reg.exe")
+            .args([
+                "query",
+                r"HKLM\SOFTWARE\Microsoft\Cryptography",
+                "/v",
+                "MachineGuid",
+            ])
+            .creation_flags(0x08000000)
+            .output()
+        {
+            if output.status.success() {
+                let registry_output = String::from_utf8_lossy(&output.stdout);
+                if let Some(machine_guid) = registry_output
+                    .lines()
+                    .find(|line| line.trim_start().starts_with("MachineGuid"))
+                    .and_then(|line| line.split_whitespace().last())
+                {
+                    hasher.update(machine_guid.as_bytes());
+                }
             }
         }
     }

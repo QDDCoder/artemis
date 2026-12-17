@@ -10,18 +10,7 @@
     "beforeBuildCommand": ""
   },
   "app": {
-    "windows": [
-      {
-        "title": "Artemis",
-        "width": 1280,
-        "height": 800,
-        "minWidth": 1024,
-        "minHeight": 640,
-        "resizable": true,
-        "fullscreen": false,
-        "visible": false
-      }
-    ],
+    "windows": [],
     "security": {
       "csp": null
     }
@@ -30,6 +19,9 @@
     "active": true,
     "targets": ["nsis", "msi"],
     "icon": ["icons/icon.png"],
-    "resources": ["../../../dist/artemis-desktop"]
+    "resources": {
+      "../../../dist/artemis-desktop": "dist/artemis-desktop",
+      "../../../resources/tools": "resources/tools"
+    }
   }
 }

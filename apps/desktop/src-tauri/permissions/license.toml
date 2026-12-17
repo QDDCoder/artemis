@@ -1,0 +1,8 @@
+[[permission]]
+identifier = "allow-license-commands"
+description = "Allows the desktop activation flow to query and activate a license."
+commands.allow = [
+  "cmd_get_machine_code",
+  "cmd_get_license_status",
+  "cmd_activate_license"
+]
