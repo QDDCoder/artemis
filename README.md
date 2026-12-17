@@ -1,3 +1,18 @@
+# Artemis (QDDCoder fork)
+
+> This is a personal fork of [google/artemis](https://github.com/google/artemis) maintained by [QDDCoder](https://github.com/QDDCoder).
+> The `desktop-client` branch adds work on top of the upstream code:
+>
+> - **Windows desktop client** (Tauri shell) with sidecar lifecycle management (`apps/desktop`).
+> - **Activation / license system**: machine-bound Ed25519-signed license verification (`apps/desktop/src-tauri/src/license.rs`).
+> - **Automations and script library** for scheduled device tasks (`apps/admin_console`, `apps/showcase_ui`).
+> - **Stall guard** in the validator loop to detect and break stuck agent runs (`artemis/agents/validator/stall_guard.py`).
+> - **Windows CI and packaging** scripts (`.github/workflows/build-windows.yml`, `packaging/`).
+>
+> The console settings persistence work is proposed upstream in [google/artemis#241](https://github.com/google/artemis/pull/241).
+>
+> Upstream documentation follows below.
+
 <p align="center">
   <img src="./docs/assets/artemis-banner.png?v=7" alt="ARTEMIS Banner" width="100%" />
 </p>
