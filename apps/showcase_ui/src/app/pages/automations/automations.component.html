@@ -58,8 +58,12 @@
                 {{ item.enabled ? i18n.t('automations.state.on') : i18n.t('automations.state.off') }}
               </span>
             </div>
-            <p class="auto-goal">{{ item.goal }}</p>
+            <p class="auto-goal">{{ item.goal || actionLabel(item) }}</p>
             <div class="auto-meta">
+              <span class="meta-chip">
+                <span class="material-symbols-outlined">smart_toy</span>
+                {{ actionLabel(item) }}
+              </span>
               <span class="meta-chip">
                 <span class="material-symbols-outlined">schedule</span>
                 {{ triggerSummary(item) }}
@@ -115,20 +119,62 @@
           <input type="text" [(ngModel)]="form.name" [placeholder]="i18n.t('automations.form.namePlaceholder')" />
         </label>
 
-        <label class="field">
-          <span class="field-label">{{ i18n.t('automations.form.goal') }}</span>
-          <textarea rows="3" [(ngModel)]="form.goal" [placeholder]="i18n.t('automations.form.goalPlaceholder')"></textarea>
-          <span class="field-hint">{{ i18n.t('automations.form.goalHint') }}</span>
-        </label>
+        <div class="field">
+          <span class="field-label">{{ i18n.t('automations.form.actionType') }}</span>
+          <div class="segmented">
+            <button type="button" [class.active]="actionKind() === 'script'" (click)="setActionKind('script')">
+              {{ i18n.t('automations.actionKind.script') }}
+            </button>
+            <button type="button" [class.active]="actionKind() === 'flash'" (click)="setActionKind('flash')">
+              {{ i18n.t('automations.actionKind.flash') }}
+            </button>
+            <button type="button" [class.active]="actionKind() === 'pro'" (click)="setActionKind('pro')">
+              {{ i18n.t('automations.actionKind.pro') }}
+            </button>
+          </div>
+          <span class="field-hint">{{ i18n.t('automations.form.actionHint') }}</span>
+        </div>
+
+        @if (form.action_type === 'script') {
+          <label class="field">
+            <span class="field-label">{{ i18n.t('automations.form.script') }}</span>
+            <select [(ngModel)]="form.script_id">
+              <option value="">{{ i18n.t('automations.form.scriptSelect') }}</option>
+              @for (script of scripts(); track script.id) {
+                <option [value]="script.id">{{ script.name }} · {{ script.id }}</option>
+              }
+            </select>
+            @if (selectedScript()) {
+              <span class="field-hint">{{ selectedScript()!.description }}</span>
+              @if (selectedScript()!.requires_device) {
+                <span class="field-hint">{{ i18n.t('automations.form.scriptRequiresDevice') }}</span>
+              }
+            }
+          </label>
+          <div class="field-row">
+            <label class="field">
+              <span class="field-label">{{ i18n.t('automations.form.scriptArgs') }}</span>
+              <input type="text" [(ngModel)]="form.script_args" [placeholder]="i18n.t('automations.form.scriptArgsPlaceholder')" />
+              <span class="field-hint">{{ i18n.t('automations.form.scriptArgsHint') }}</span>
+            </label>
+            <label class="field">
+              <span class="field-label">{{ i18n.t('automations.form.scriptTimeout') }}</span>
+              <input type="number" min="5" [(ngModel)]="form.script_timeout" />
+            </label>
+          </div>
+          <label class="field">
+            <span class="field-label">{{ i18n.t('automations.form.goalOptional') }}</span>
+            <input type="text" [(ngModel)]="form.goal" [placeholder]="i18n.t('automations.form.goalOptionalPlaceholder')" />
+          </label>
+        } @else {
+          <label class="field">
+            <span class="field-label">{{ i18n.t('automations.form.goal') }}</span>
+            <textarea rows="3" [(ngModel)]="form.goal" [placeholder]="i18n.t('automations.form.goalPlaceholder')"></textarea>
+            <span class="field-hint">{{ i18n.t('automations.form.goalHint') }}</span>
+          </label>
+        }
 
         <div class="field-row">
-          <label class="field">
-            <span class="field-label">{{ i18n.t('automations.form.profile') }}</span>
-            <select [(ngModel)]="form.profile">
-              <option value="flash">{{ i18n.t('automations.form.profileFlash') }}</option>
-              <option value="pro">{{ i18n.t('automations.form.profilePro') }}</option>
-            </select>
-          </label>
           <label class="field">
             <span class="field-label">{{ i18n.t('automations.form.device') }}</span>
             <select [(ngModel)]="form.device_serial">

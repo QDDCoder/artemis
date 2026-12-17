@@ -33,6 +33,8 @@ export interface Automation {
   trigger_config: Record<string, any>;
   goal: string;
   profile: 'flash' | 'pro';
+  action_type?: 'goal' | 'script';
+  action_config?: Record<string, any>;
   device_serial: string | null;
   last_run_at: number | null;
   last_run_session_id: string | null;
@@ -43,12 +45,26 @@ export interface Automation {
   updated_at: number | null;
 }
 
+/** One entry of `GET /api/automations/script-library`. */
+export interface ScriptManifest {
+  id: string;
+  name: string;
+  description: string;
+  args: Array<{ name: string; required?: boolean; default?: string; label?: string }>;
+  timeout_seconds: number;
+  requires_device: boolean;
+}
+
 /** Flat editing model; converted to `trigger_config` on save. */
 interface AutomationForm {
   automation_id: string | null;
   name: string;
   goal: string;
   profile: 'flash' | 'pro';
+  action_type: 'goal' | 'script';
+  script_id: string;
+  script_args: string;
+  script_timeout: number;
   device_serial: string;
   enabled: boolean;
   trigger_type: TriggerType;
@@ -130,10 +146,50 @@ export class AutomationsComponent implements OnInit {
     });
   });
 
+  public readonly scripts = signal<ScriptManifest[]>([]);
+
   ngOnInit(): void {
     this.load();
     this.loadDevices();
     this.loadApps();
+    this.loadScripts();
+  }
+
+  private loadScripts(): void {
+    this.http
+      .get<{ scripts: ScriptManifest[] }>('/api/automations/script-library')
+      .subscribe({
+        next: (res) => this.scripts.set(res?.scripts ?? []),
+        error: () => undefined
+      });
+  }
+
+  /** Execution kind: vetted host script vs single-chain agent vs orchestrated agent. */
+  public actionKind(): 'script' | 'flash' | 'pro' {
+    return this.form.action_type === 'script' ? 'script' : this.form.profile;
+  }
+
+  public setActionKind(kind: 'script' | 'flash' | 'pro'): void {
+    if (kind === 'script') {
+      this.form.action_type = 'script';
+    } else {
+      this.form.action_type = 'goal';
+      this.form.profile = kind;
+    }
+  }
+
+  public selectedScript(): ScriptManifest | undefined {
+    return this.scripts().find((s) => s.id === this.form.script_id);
+  }
+
+  public actionLabel(automation: Automation): string {
+    if (automation.action_type === 'script') {
+      const id = String(automation.action_config?.['script_id'] ?? '');
+      return `${this.i18n.t('automations.actionKind.script')} · ${id}`;
+    }
+    return this.i18n.t(
+      automation.profile === 'pro' ? 'automations.actionKind.pro' : 'automations.actionKind.flash'
+    );
   }
 
   private loadDevices(): void {
@@ -195,11 +251,16 @@ export class AutomationsComponent implements OnInit {
 
   public openEdit(automation: Automation): void {
     const config = automation.trigger_config || {};
+    const actionConfig = automation.action_config || {};
     this.form = {
       automation_id: automation.automation_id,
       name: automation.name,
       goal: automation.goal,
       profile: automation.profile,
+      action_type: automation.action_type === 'script' ? 'script' : 'goal',
+      script_id: String(actionConfig['script_id'] ?? ''),
+      script_args: Array.isArray(actionConfig['args']) ? actionConfig['args'].join(' ') : '',
+      script_timeout: Number(actionConfig['timeout_seconds'] ?? 300),
       device_serial: automation.device_serial ?? '',
       enabled: automation.enabled,
       trigger_type: automation.trigger_type,
@@ -408,8 +469,12 @@ export class AutomationsComponent implements OnInit {
 
   public save(): void {
     this.saveError.set(null);
-    if (!this.form.goal.trim()) {
+    if (this.form.action_type === 'goal' && !this.form.goal.trim()) {
       this.saveError.set(this.i18n.t('automations.error.save'));
+      return;
+    }
+    if (this.form.action_type === 'script' && !this.form.script_id) {
+      this.saveError.set(this.i18n.t('automations.error.scriptRequired'));
       return;
     }
     const payload = this.buildPayload();
@@ -439,10 +504,19 @@ export class AutomationsComponent implements OnInit {
     if (triggerConfig === null) {
       return null;
     }
+    const isScript = this.form.action_type === 'script';
     return {
       name: this.form.name.trim(),
       goal: this.form.goal.trim(),
       profile: this.form.profile,
+      action_type: this.form.action_type,
+      action_config: isScript
+        ? {
+            script_id: this.form.script_id,
+            args: this.form.script_args.trim() ? this.form.script_args.trim().split(/\s+/) : [],
+            timeout_seconds: Math.max(5, Number(this.form.script_timeout) || 300)
+          }
+        : {},
       device_serial: this.form.device_serial.trim() || null,
       enabled: this.form.enabled,
       trigger_type: this.resolveTriggerType(),
@@ -615,6 +689,10 @@ export class AutomationsComponent implements OnInit {
       name: '',
       goal: '',
       profile: 'flash',
+      action_type: 'goal',
+      script_id: '',
+      script_args: '',
+      script_timeout: 300,
       device_serial: '',
       enabled: true,
       trigger_type: 'daily',
