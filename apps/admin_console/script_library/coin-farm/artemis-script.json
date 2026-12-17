@@ -1,0 +1,76 @@
+{
+  "pack": "coin-farm",
+  "scripts": [
+    {
+      "id": "coin-farm/device-ready",
+      "name": "金币农场 · 设备自检自愈",
+      "description": "检查红米 USB 连接与解锁状态，adb 掉线时自动自愈；不动任何 App。",
+      "entry": "device_ready.py",
+      "args": [],
+      "timeout_seconds": 120,
+      "requires_device": false
+    },
+    {
+      "id": "coin-farm/status",
+      "name": "金币农场 · 只读状态探针",
+      "description": "报告设备/轮换进度/最近 daytime 结果，纯读不写。",
+      "entry": "status.py",
+      "args": [],
+      "timeout_seconds": 60,
+      "requires_device": false
+    },
+    {
+      "id": "coin-farm/brush-one",
+      "name": "金币农场 · 纯推荐流刷",
+      "description": "单 App 首页推荐流上滑 N 分钟（支持 vLLM 巡检）。参数：app_key minutes。",
+      "entry": "brush_one.py",
+      "args": [
+        {"name": "app_key", "type": "string", "required": true, "label": "App 键名（douyin/baidu/toutiao）"},
+        {"name": "minutes", "type": "int", "required": false, "default": "10", "label": "分钟"}
+      ],
+      "timeout_seconds": 900,
+      "requires_device": true
+    },
+    {
+      "id": "coin-farm/snapshot",
+      "name": "金币农场 · 金币快照对账",
+      "description": "遍历各 App 读金币数并与昨日/基线对比，写快照与收益汇总。",
+      "entry": "snapshot.py",
+      "args": [],
+      "timeout_seconds": 900,
+      "requires_device": true
+    },
+    {
+      "id": "coin-farm/daytime-tick",
+      "name": "金币农场 · 白天 tick",
+      "description": "白天连续 3:2:1 纯刷；vLLM 每 12 条判定；开箱 flash 脉冲；单元结束立刻下一单元。",
+      "entry": "daytime_tick.py",
+      "args": [],
+      "timeout_seconds": 40000,
+      "requires_device": true
+    },
+    {
+      "id": "coin-farm/pro-session",
+      "name": "金币农场 · 晨/晚 pro 会话",
+      "description": "会话前后 OCR 记账并派发 pro goal。参数：morning|evening app_key。",
+      "entry": "pro_session.py",
+      "args": [
+        {"name": "period", "type": "string", "required": true, "label": "morning 或 evening"},
+        {"name": "app_key", "type": "string", "required": true, "label": "douyin/baidu/toutiao"}
+      ],
+      "timeout_seconds": 3900,
+      "requires_device": true
+    },
+    {
+      "id": "coin-farm/revenue",
+      "name": "金币农场 · 收益查看/记账",
+      "description": "无参=查看今日与累计收益；--record [app|all]=OCR 落账。",
+      "entry": "revenue.py",
+      "args": [
+        {"name": "mode", "type": "string", "required": false, "default": "", "label": "空=查看 / --record all / --record <app>"}
+      ],
+      "timeout_seconds": 900,
+      "requires_device": false
+    }
+  ]
+}

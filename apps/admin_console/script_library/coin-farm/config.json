@@ -1,0 +1,51 @@
+{
+  "device": {
+    "candidates": ["to7xmvinsouomva6", "192.168.0.234:5555"],
+    "env_serial": "PHONE_SERIAL",
+    "connect_wait": 3,
+    "adb_restart_heal": true,
+    "wireless": {"host": "192.168.0.234", "port": 5555}
+  },
+  "unlock": {
+    "pin": "111111",
+    "pin_env": "ARTEMIS_UNLOCK_PIN",
+    "strategies": ["wake", "keyguard", "swipe", "pin", "menu"],
+    "swipe": [540, 1800, 540, 700, 280],
+    "attempts": 3
+  },
+  "stray": {
+    "block_pkgs": ["com.lbe.security.miui", "com.miui.securitycenter", "com.android.settings", "com.miui.home"],
+    "back_presses": 2,
+    "relaunch_retries": 2,
+    "popup_keywords": ["立即领取", "恭喜获得", "开心收下", "去领取"]
+  },
+  "battery": {"enabled": true, "stop_below": 20, "resume_at": 80, "poll_seconds": 45},
+  "brush": {"min_minutes": 18, "max_minutes": 50, "recover_attempts": 2, "verify_every": 3, "gap_seconds": [4, 14]},
+  "data": {"screenshot_retention_days": 7},
+  "revenue": {"coins_per_yuan": {"douyin": 10000, "baidu": 10000, "toutiao": 10000, "fanqie": 33000}},
+  "daytime": {
+    "unit_minutes": 10,
+    "unit_weights": ["douyin", "douyin", "douyin", "baidu", "baidu", "toutiao"],
+    "patrol_every_videos": 12,
+    "pulse_profile": "pro",
+    "max_pulses_per_unit": 2,
+    "supervisor_enabled": true,
+    "confirm_triggers": 2,
+    "min_confidence": 0.72,
+    "pulse_wait_seconds": 600,
+    "pulse_abort_home_seconds": 90,
+    "pulse_abort_home_polls": 4,
+    "openai_base_url": "http://ai.laozhan-qiqi-duoduo.space:38888/v1",
+    "vllm_model": "Qwen3.8-27B",
+    "vllm_timeout_seconds": 45,
+    "jpeg_max_width": 640,
+    "jpeg_quality": 72
+  },
+  "rest": [["08:30", "08:40"], ["18:00", "18:10"]],
+  "artemis": {"dir": "/home/ubuntu/application/me/artemis", "profile": "flash", "api": "http://127.0.0.1:8000/api/devices", "timeout_seconds": 420, "max_goals_per_app": 2},
+  "apps": {
+    "douyin": {"pkg": "com.ss.android.ugc.aweme.lite", "label": "抖音极速版", "earn_taps": [[535, 2300]], "entry_kw": ["金币中心", "去看视频", "金币收益", "赚金币"], "video_kw": ["金币", "秒后领", "赚", "红包"]},
+    "baidu": {"pkg": "com.baidu.searchbox.lite", "label": "百度极速版", "earn_taps": [[540, 2300]], "entry_kw": ["金币", "现金收益", "签到", "红包"], "video_kw": ["金币", "红包", "领"]},
+    "toutiao": {"pkg": "com.ss.android.article.lite", "label": "今日头条极速版", "earn_taps": [[540, 2300]], "entry_kw": ["开宝箱", "任务", "宝箱", "金币"], "video_kw": ["金币", "宝箱", "领"]}
+  }
+}

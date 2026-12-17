@@ -1,0 +1,287 @@
+{
+  "automations": [
+    {
+      "automation_id": "auto_575dfd990b57",
+      "name": "CF·金币快照对账",
+      "enabled": false,
+      "trigger_type": "daily",
+      "trigger_config": {
+        "times": [
+          "01:35"
+        ],
+        "weekdays": [],
+        "priority": 10
+      },
+      "goal": "",
+      "profile": "flash",
+      "action_type": "script",
+      "action_config": {
+        "script_id": "coin-farm/snapshot",
+        "args": [],
+        "timeout_seconds": 900,
+        "requires_device": true,
+        "fallback_goal": "",
+        "fallback_on_exit_codes": [
+          4,
+          5,
+          7
+        ],
+        "fallback_cooldown_seconds": 1800
+      },
+      "device_serial": "to7xmvinsouomva6",
+      "last_run_at": 1796754096.7127197,
+      "last_run_session_id": null,
+      "last_status": "script_ok",
+      "last_error": null,
+      "next_run_at": 1796837700.0,
+      "created_at": 1796222617.2627358,
+      "updated_at": 1796754096.7127197
+    },
+    {
+      "automation_id": "auto_b030134a4b3c",
+      "name": "CF·晚间吃满-抖音",
+      "enabled": false,
+      "trigger_type": "daily",
+      "trigger_config": {
+        "times": [
+          "20:00"
+        ],
+        "weekdays": [],
+        "priority": 15
+      },
+      "goal": "打开抖音极速版，进入任务中心/金币中心/赚钱页。在本 App 内尽量吃满今日仍可做的任务，直到页面提示今日已达上限或次数用完，或连续上滑 2 次仍看不到新的可领取/看广告/去浏览入口为止（整页最多上滑 6 次）。优先顺序：1) 签到；2) 可直接领取的金币/宝箱/红包/点击领取/开心收下；3) 「看广告得金币/看广告领/看视频得金币/激励视频」类，完整看完并领取（本会话最多 8 条）；4) 「逛街赚钱/去浏览/逛一逛/订阅/阅读」等浏览类，按页面要求做完可见次数。不要刷普通推荐视频流当任务；子页做完后返回任务中心继续。不要点下载/安装/打开应用/商品购物/提现，不要输入信息；遇验证码、滑块或账号异常立即停下。完成后回到桌面，用中文简要报告：签到/领取/广告/浏览各做了多少，以及页面显示的金币与现金。",
+      "profile": "flash",
+      "action_type": "goal",
+      "action_config": {},
+      "device_serial": "to7xmvinsouomva6",
+      "last_run_at": 1796397275.345143,
+      "last_run_session_id": "758ac807-b4d4-4f2c-bd45-d69a30c1b79b",
+      "last_status": "dispatched",
+      "last_error": null,
+      "next_run_at": 1796792400.0,
+      "created_at": 1796222617.3147676,
+      "updated_at": 1796782208.4401107
+    },
+    {
+      "automation_id": "auto_17d4aac81f86",
+      "name": "CF·晚间吃满-今日头条",
+      "enabled": false,
+      "trigger_type": "daily",
+      "trigger_config": {
+        "times": [
+          "22:00"
+        ],
+        "weekdays": [],
+        "priority": 15
+      },
+      "goal": "打开今日头条极速版，进入任务中心/金币中心/赚钱页。在本 App 内尽量吃满今日仍可做的任务，直到页面提示今日已达上限或次数用完，或连续上滑 2 次仍看不到新的可领取/看广告/去浏览入口为止（整页最多上滑 6 次）。优先顺序：1) 签到；2) 可直接领取的金币/宝箱/红包/点击领取/开心收下；3) 「看广告得金币/看广告领/看视频得金币/激励视频」类，完整看完并领取（本会话最多 8 条）；4) 「逛街赚钱/去浏览/逛一逛/订阅/阅读」等浏览类，按页面要求做完可见次数。不要刷普通推荐视频流当任务；子页做完后返回任务中心继续。不要点下载/安装/打开应用/商品购物/提现，不要输入信息；遇验证码、滑块或账号异常立即停下。完成后回到桌面，用中文简要报告：签到/领取/广告/浏览各做了多少，以及页面显示的金币与现金。",
+      "profile": "flash",
+      "action_type": "goal",
+      "action_config": {},
+      "device_serial": "to7xmvinsouomva6",
+      "last_run_at": 1796397275.353604,
+      "last_run_session_id": "204e08ac-fd45-443f-bc4b-967e4acba900",
+      "last_status": "dispatched",
+      "last_error": null,
+      "next_run_at": 1796792400.0,
+      "created_at": 1796222617.3269327,
+      "updated_at": 1796782208.458861
+    },
+    {
+      "automation_id": "auto_7966933b1cd3",
+      "name": "CF·白天农场tick",
+      "enabled": false,
+      "trigger_type": "interval",
+      "trigger_config": {
+        "minutes": 12,
+        "priority": 0
+      },
+      "goal": "",
+      "profile": "flash",
+      "action_type": "script",
+      "action_config": {
+        "script_id": "coin-farm/daytime-tick",
+        "args": [],
+        "timeout_seconds": 2700,
+        "requires_device": true,
+        "fallback_goal": "",
+        "fallback_on_exit_codes": [
+          4,
+          5,
+          7
+        ],
+        "fallback_cooldown_seconds": 1800
+      },
+      "device_serial": "to7xmvinsouomva6",
+      "last_run_at": 1796782104.523393,
+      "last_run_session_id": null,
+      "last_status": "script_failed",
+      "last_error": "exit code -15",
+      "next_run_at": 1796782268.476089,
+      "created_at": 1796225156.4966395,
+      "updated_at": 1796782208.4764364
+    },
+    {
+      "automation_id": "auto_134c71b33df7",
+      "name": "钉钉上班打卡·工作日",
+      "enabled": false,
+      "trigger_type": "daily",
+      "trigger_config": {
+        "times": [
+          "08:32"
+        ],
+        "weekdays": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "priority": 20
+      },
+      "goal": "打开钉钉（com.alibaba.android.rimet）。钉钉可能停留在上次的「统计」页，先点底部「打卡」标签切到打卡页面。本任务仅上班打卡：仅当按钮文案明确为「上班打卡」或等价上班入口时才点击；若页面是「下班打卡」或已显示上班已打，禁止点击下班按钮，不要二次打卡；确认定位正常后完成上班打卡；出现打卡成功提示后记录时间地点与异常；回桌面。",
+      "profile": "flash",
+      "action_type": "goal",
+      "action_config": {},
+      "device_serial": "to7xmvinsouomva6",
+      "last_run_at": 1796776333.549747,
+      "last_run_session_id": "8be6109e-b25e-4f3e-bf03-3ba651512a31",
+      "last_status": "dispatched",
+      "last_error": null,
+      "next_run_at": 1796862720.0,
+      "created_at": 1796226406.7984228,
+      "updated_at": 1796776333.549747
+    },
+    {
+      "automation_id": "auto_f87fab75ad25",
+      "name": "钉钉下班打卡·工作日",
+      "enabled": false,
+      "trigger_type": "daily",
+      "trigger_config": {
+        "times": [
+          "18:02"
+        ],
+        "weekdays": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "priority": 20
+      },
+      "goal": "打开钉钉（com.alibaba.android.rimet）。钉钉可能停留在上次的「统计」页，先点底部「打卡」标签切到打卡页面。本任务仅下班打卡：仅当按钮文案明确为「下班打卡」或等价下班入口时才点击；若页面是「上班打卡」或下班已打，禁止误点上班；确认定位正常后完成下班打卡；出现打卡成功提示后记录时间地点与异常；回桌面。",
+      "profile": "flash",
+      "action_type": "goal",
+      "action_config": {},
+      "device_serial": "to7xmvinsouomva6",
+      "last_run_at": 1796724131.3393884,
+      "last_run_session_id": "7c098b64-bf78-4ecc-90f3-5d0492423041",
+      "last_status": "dispatched",
+      "last_error": null,
+      "next_run_at": 1796810520.0,
+      "created_at": 1796226406.8136628,
+      "updated_at": 1796724131.3393884
+    },
+    {
+      "automation_id": "auto_6b670b95032e",
+      "name": "CF·晚间吃满-百度",
+      "enabled": false,
+      "trigger_type": "daily",
+      "trigger_config": {
+        "times": [
+          "21:00"
+        ],
+        "weekdays": [],
+        "priority": 15
+      },
+      "goal": "打开百度极速版，进入任务中心/金币中心/赚钱页。在本 App 内尽量吃满今日仍可做的任务，直到页面提示今日已达上限或次数用完，或连续上滑 2 次仍看不到新的可领取/看广告/去浏览入口为止（整页最多上滑 6 次）。优先顺序：1) 签到；2) 可直接领取的金币/宝箱/红包/点击领取/开心收下；3) 「看广告得金币/看广告领/看视频得金币/激励视频」类，完整看完并领取（本会话最多 8 条）；4) 「逛街赚钱/去浏览/逛一逛/订阅/阅读」等浏览类，按页面要求做完可见次数。不要刷普通推荐视频流当任务；子页做完后返回任务中心继续。不要点下载/安装/打开应用/商品购物/提现，不要输入信息；遇验证码、滑块或账号异常立即停下。完成后回到桌面，用中文简要报告：签到/领取/广告/浏览各做了多少，以及页面显示的金币与现金。",
+      "profile": "flash",
+      "action_type": "goal",
+      "action_config": {},
+      "device_serial": "to7xmvinsouomva6",
+      "last_run_at": 1796397275.3615646,
+      "last_run_session_id": "fa662c63-1235-4f8c-99e7-59146146969e",
+      "last_status": "dispatched",
+      "last_error": null,
+      "next_run_at": 1796792400.0,
+      "created_at": 1796227396.5926168,
+      "updated_at": 1796782208.4489326
+    },
+    {
+      "automation_id": "auto_c4morn_b030134a",
+      "name": "CF·晨间签到-抖音",
+      "enabled": false,
+      "trigger_type": "daily",
+      "trigger_config": {
+        "times": [
+          "04:00"
+        ],
+        "weekdays": [],
+        "priority": 16
+      },
+      "goal": "",
+      "profile": "pro",
+      "action_type": "goal",
+      "action_config": {},
+      "device_serial": "to7xmvinsouomva6",
+      "last_run_at": null,
+      "last_run_session_id": null,
+      "last_status": null,
+      "last_error": null,
+      "next_run_at": null,
+      "created_at": 1796222617.3147676,
+      "updated_at": 1796782208.4401107
+    },
+    {
+      "automation_id": "auto_c4morn_6b670b95",
+      "name": "CF·晨间签到-百度",
+      "enabled": false,
+      "trigger_type": "daily",
+      "trigger_config": {
+        "times": [
+          "05:00"
+        ],
+        "weekdays": [],
+        "priority": 16
+      },
+      "goal": "",
+      "profile": "pro",
+      "action_type": "goal",
+      "action_config": {},
+      "device_serial": "to7xmvinsouomva6",
+      "last_run_at": null,
+      "last_run_session_id": null,
+      "last_status": null,
+      "last_error": null,
+      "next_run_at": null,
+      "created_at": 1796222617.3147676,
+      "updated_at": 1796782208.4401107
+    },
+    {
+      "automation_id": "auto_c4morn_17d4aac8",
+      "name": "CF·晨间签到-今日头条",
+      "enabled": false,
+      "trigger_type": "daily",
+      "trigger_config": {
+        "times": [
+          "06:00"
+        ],
+        "weekdays": [],
+        "priority": 16
+      },
+      "goal": "",
+      "profile": "pro",
+      "action_type": "goal",
+      "action_config": {},
+      "device_serial": "to7xmvinsouomva6",
+      "last_run_at": null,
+      "last_run_session_id": null,
+      "last_status": null,
+      "last_error": null,
+      "next_run_at": null,
+      "created_at": 1796222617.3147676,
+      "updated_at": 1796782208.4401107
+    }
+  ]
+}

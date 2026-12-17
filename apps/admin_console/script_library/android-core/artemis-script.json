@@ -1,0 +1,14 @@
+{
+  "pack": "android-core",
+  "scripts": [
+    {"id": "android/device-status", "name": "原子 · 设备状态", "description": "在线/锁屏/前台包名，只读探针。", "entry": "device_status.py", "args": [], "timeout_seconds": 60, "requires_device": false},
+    {"id": "android/ensure-ready", "name": "原子 · 设备自检自愈", "description": "adb 自愈阶梯 + 唤醒 + PIN 解锁（PIN 走 ARTEMIS_UNLOCK_PIN），不打开 App。", "entry": "ensure_ready.py", "args": [], "timeout_seconds": 180, "requires_device": false},
+    {"id": "android/launch-app", "name": "原子 · 启动 App", "description": "启动指定包名并确认前台。参数：package。", "entry": "launch_app.py", "args": [{"name": "package", "type": "string", "required": true, "label": "包名"}], "timeout_seconds": 120, "requires_device": true},
+    {"id": "android/tap-text", "name": "原子 · 按文字点击", "description": "UI 层级里按文字/描述找节点并点击。参数：关键词…。", "entry": "tap_text.py", "args": [{"name": "text", "type": "string", "required": true, "label": "目标文字"}], "timeout_seconds": 60, "requires_device": true},
+    {"id": "android/tap-at", "name": "原子 · 坐标点击", "description": "点击坐标 x y。", "entry": "tap_at.py", "args": [{"name": "x", "type": "int", "required": true}, {"name": "y", "type": "int", "required": true}], "timeout_seconds": 60, "requires_device": true},
+    {"id": "android/swipe", "name": "原子 · 滑动", "description": "方向滑动（up/down/left/right）或自定义坐标。", "entry": "swipe_screen.py", "args": [{"name": "direction", "type": "string", "required": true, "label": "up/down/left/right"}], "timeout_seconds": 60, "requires_device": true},
+    {"id": "android/dump-ui", "name": "原子 · 界面节点", "description": "dump 当前界面节点（文字/坐标），可 --filter 关键词，只读。", "entry": "dump_ui.py", "args": [], "timeout_seconds": 60, "requires_device": false},
+    {"id": "android/screenshot", "name": "原子 · 截图", "description": "截图保存到指定路径。参数：path。", "entry": "screenshot.py", "args": [{"name": "path", "type": "string", "required": true}], "timeout_seconds": 60, "requires_device": false},
+    {"id": "android/go-home", "name": "原子 · 回桌面", "description": "按 HOME 回桌面并报告前台。", "entry": "go_home.py", "args": [], "timeout_seconds": 60, "requires_device": true}
+  ]
+}
