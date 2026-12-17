@@ -22,6 +22,9 @@ share/python-wheels/
 *.egg
 MANIFEST
 
+# Coin-farm local LLM credentials (use llm.env.example)
+apps/admin_console/script_library/coin-farm/llm.env
+
 # Virtual Environments
 .venv/
 env/
@@ -128,3 +131,9 @@ apps/desktop/src-tauri/gen/
 # Tauri
 apps/desktop/src-tauri/Cargo.lock
 
+
+# Distributor-only license signing tool (contains private key)
+packaging/gen_license.py
+*.db
+*.bak*
+config/automations.export.json

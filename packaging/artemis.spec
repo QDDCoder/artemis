@@ -23,8 +23,6 @@ datas = [
     (os.path.join(PROJECT_ROOT, "artemis", "agents"), "artemis/agents"),
     # memory / toolchain 的 .md 资源
     (os.path.join(PROJECT_ROOT, "artemis", "memory"), "artemis/memory"),
-    # 内置工具链（CI 已填充 adb/scrcpy/helper）
-    (os.path.join(PROJECT_ROOT, "resources", "tools"), "resources/tools"),
 ]
 
 # Angular 构建产物（CI 中先 ng build 再 pyinstaller）

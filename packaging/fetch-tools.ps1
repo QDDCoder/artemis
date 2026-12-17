@@ -3,10 +3,12 @@
 # 在 CI (windows-latest) 或本地 Windows 构建机上运行
 
 param(
-    [string]$OutDir = "../resources/tools"
+    [string]$OutDir = (Join-Path $PSScriptRoot "..\resources\tools")
 )
 
 $ErrorActionPreference = "Stop"
+$OutDir = [System.IO.Path]::GetFullPath($OutDir, $PSScriptRoot)
+New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
 # 版本号
 $PlatformToolsUrl = "https://dl.google.com/android/repository/platform-tools-latest-windows.zip"
@@ -25,7 +27,9 @@ function Download($url, $dest) {
 $ptZip = Join-Path $Tmp "platform-tools.zip"
 Download $PlatformToolsUrl $ptZip
 Expand-Archive -Path $ptZip -DestinationPath (Join-Path $Tmp "pt") -Force
-Copy-Item -Recurse -Force (Join-Path $Tmp "pt/platform-tools") (Join-Path $OutDir "platform-tools")
+$ptOut = Join-Path $OutDir "platform-tools"
+New-Item -ItemType Directory -Force -Path $ptOut | Out-Null
+Copy-Item -Recurse -Force (Join-Path $Tmp "pt/platform-tools/*") $ptOut
 
 # scrcpy
 $scZip = Join-Path $Tmp "scrcpy.zip"
@@ -33,8 +37,11 @@ Download $ScrcpyUrl $scZip
 Expand-Archive -Path $scZip -DestinationPath (Join-Path $Tmp "scrcpy") -Force
 # scrcpy 解压后是 scrcpy-win64-<version>/ 目录
 $scSrc = Get-ChildItem (Join-Path $Tmp "scrcpy") -Directory | Select-Object -First 1
-Copy-Item -Recurse -Force $scSrc.FullName (Join-Path $OutDir "scrcpy")
+$scOut = Join-Path $OutDir "scrcpy"
+New-Item -ItemType Directory -Force -Path $scOut | Out-Null
+Copy-Item -Recurse -Force (Join-Path $scSrc.FullName "*") $scOut
 
 Write-Host "Done. Tools placed under $OutDir"
-Write-Host "adb:" (Test-Path (Join-Path $OutDir "platform-tools/adb.exe"))
-Write-Host "scrcpy:" (Test-Path (Join-Path $OutDir "scrcpy/scrcpy.exe"))
+if (-not (Test-Path (Join-Path $OutDir "platform-tools/adb.exe"))) { throw "adb.exe was not found after extraction" }
+if (-not (Test-Path (Join-Path $OutDir "scrcpy/scrcpy.exe"))) { throw "scrcpy.exe was not found after extraction" }
+Write-Host "adb and scrcpy were verified."
