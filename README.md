@@ -1,18 +1,26 @@
-# Artemis (QDDCoder fork)
+# Artemis Desktop Client
 
-> This is a personal fork of [google/artemis](https://github.com/google/artemis) maintained by [QDDCoder](https://github.com/QDDCoder).
-> The `desktop-client` branch adds work on top of the upstream code:
->
-> - **Windows desktop client** (Tauri shell) with sidecar lifecycle management (`apps/desktop`).
-> - **Activation / license system**: machine-bound Ed25519-signed license verification (`apps/desktop/src-tauri/src/license.rs`).
-> - **Automations and script library** for scheduled device tasks (`apps/admin_console`, `apps/showcase_ui`).
-> - **Stall guard** in the validator loop to detect and break stuck agent runs (`artemis/agents/validator/stall_guard.py`).
-> - **Windows CI and packaging** scripts (`.github/workflows/build-windows.yml`, `packaging/`).
->
-> The console settings persistence work is proposed upstream in [google/artemis#241](https://github.com/google/artemis/pull/241).
->
-> Upstream documentation follows below.
+A Windows desktop client for Artemis: a Tauri shell that manages the local Python backend as a sidecar, with an admin console for scheduled automations, a device script library, and license-gated activation.
 
+## Current Features
+
+- **Desktop shell (Tauri)**: starts, monitors and stops the Python sidecar service with lifecycle management.
+- **License activation**: offline Ed25519 signature verification, bound to the machine code and an expiry date; the activation page gates access to the console.
+- **Automation console**: create, store and schedule automations from the web UI (management page with i18n support in English and Chinese).
+- **Device script library**: reusable Android automation scripts (core UI helpers and a scheduled coin-farm workflow) managed from the admin console.
+- **Agent stall guard**: detects validator loops that stop making progress and breaks them out, instead of running until the step budget is exhausted.
+- **Windows build pipeline**: GitHub Actions workflow plus PowerShell and PyInstaller packaging scripts for producing the desktop build.
+
+## Recent Updates
+
+- Added the Windows desktop client skeleton, packaging scripts and CI build workflow.
+- Implemented the Tauri shell with sidecar lifecycle management.
+- Added the license system (Ed25519 verification, machine-code binding, expiry) and the activation page with route guards.
+- Added the automation store, scheduler backend and automation management UI.
+- Added the device script library and the agent stall guard, with unit tests.
+- Frozen-mode subprocess dispatch compatibility for packaged builds.
+
+---
 <p align="center">
   <img src="./docs/assets/artemis-banner.png?v=7" alt="ARTEMIS Banner" width="100%" />
 </p>
