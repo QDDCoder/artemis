@@ -145,6 +145,16 @@ class VisualStepSummarizer(StepMemoryService):
     3. Independent bounded retry: Every action owns a retry loop capped at 1 + retry_limit attempts.
     """
 
+    @staticmethod
+    def _configured_model_name(ctx: ArtemisContext) -> str | None:
+        """Model pinned on the summarizer node, if a real config is present."""
+        try:
+            cfg = ctx.llm_config.get_agent("summarizer")
+            model = getattr(cfg, "model", None)
+            return model if isinstance(model, str) and model else None
+        except Exception:
+            return None
+
     def __init__(
         self,
         ctx: ArtemisContext,
@@ -161,8 +171,11 @@ class VisualStepSummarizer(StepMemoryService):
             flush_timeout_s=flush_timeout_s,
         )
 
-        # Initialize lightweight VLM: prioritize explicit model_name
-        target_model = model_name or "gemini-2.5-flash-lite"
+        # Initialize lightweight VLM: explicit model_name wins; otherwise use
+        # the configured summarizer node (so a deployment that pins its own
+        # model — e.g. a local Qwen — is honored) and only fall back to the
+        # upstream Gemini lite default when no configuration is readable.
+        target_model = model_name or self._configured_model_name(ctx) or "gemini-2.5-flash-lite"
         self._model_name = target_model
         self._llm = get_llm_for_model(target_model, ctx=ctx, node="summarizer")
         try:

@@ -1389,6 +1389,11 @@ class OperatorNode:
                 time_in_ms = int(time_in_ms)
             except (ValueError, TypeError):
                 return [], f"Error: Invalid time_in_ms value {time_in_ms}."
+            from artemis.agents.validator.stall_guard import validate_wait_for_delay
+
+            stall_err = validate_wait_for_delay(state, time_in_ms)
+            if stall_err:
+                return [], stall_err
             return [{"action": "wait_for_delay", "time_in_ms": time_in_ms}], None
 
         return [], f"Error: Unsupported tool name '{tool_name}'."

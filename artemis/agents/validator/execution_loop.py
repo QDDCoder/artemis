@@ -199,6 +199,19 @@ async def _process_action(
             outcome.error_category = validation_category
             attempts_log.append(outcome.error_msg)
 
+    if validation_passed and action_name == "wait_for_delay":
+        from artemis.agents.validator.stall_guard import validate_wait_for_delay
+
+        stall_err = validate_wait_for_delay(state, action_item.get("time_in_ms", 0))
+        if stall_err:
+            validation_passed = False
+            outcome.success = False
+            outcome.intercepted = True
+            outcome.error_msg = stall_err
+            outcome.error_category = ValidationErrorCategory.NONE
+            attempts_log.append(stall_err)
+            return outcome
+
     if validation_passed:
         # 2. Local execution: a vetted action gets a short retry loop, a burst
         # member fires exactly once (retries would break the burst's timing).
