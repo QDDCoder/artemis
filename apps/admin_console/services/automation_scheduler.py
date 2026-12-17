@@ -31,18 +31,22 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime, timedelta
+import json
+import os
 import re
 import subprocess
 from typing import Any
 
-from artemis.runtime import DeviceExecutionLock
+from artemis.runtime import DeviceBusyError, DeviceExecutionLock
 from artemis.runtime.adb_endpoint import adb_command
 from artemis.runtime.app_launcher import launch_package
 
 try:
+    from admin_console.services import script_library
     from admin_console.services.automation_store import automation_store
     from admin_console.services.task_queue_service import task_queue_service
 except ImportError:  # pragma: no cover - import path differs when run as a package
+    from apps.admin_console.services import script_library
     from apps.admin_console.services.automation_store import automation_store
     from apps.admin_console.services.task_queue_service import task_queue_service
 
@@ -60,6 +64,7 @@ _URI_RE = re.compile(r"^content://[A-Za-z0-9./_-]+$")
 _SETTING_NAMESPACES = frozenset({"system", "secure", "global"})
 
 TICK_SECONDS = 15.0
+_PUNCH_PRIORITY = 20
 _PROBE_TIMEOUT_SECONDS = 20.0
 _DEFAULT_POLL_SECONDS = 60
 _DEFAULT_COOLDOWN_SECONDS = 60
@@ -181,6 +186,9 @@ class AutomationScheduler:
         self._in_flight: set[str] = set()
         self._last_fire_at: dict[str, float] = {}
         self._restart_history: dict[str, list[float]] = {}
+        self._fallback_last: dict[str, float] = {}
+        self._script_runs: dict[str, asyncio.subprocess.Process] = {}
+        self._script_tasks: set[asyncio.Task] = set()
 
     async def start(self) -> asyncio.Task:
         if self._task is None or self._task.done():
@@ -196,6 +204,19 @@ class AutomationScheduler:
                 await task
             except (asyncio.CancelledError, Exception):
                 pass
+        # Never leave an automation script running unsupervised: it was
+        # spawned in its own process group, so kill the whole group.
+        for proc in list(self._script_runs.values()):
+            if proc.returncode is None:
+                try:
+                    os.killpg(proc.pid, 9)
+                except Exception:
+                    try:
+                        proc.kill()
+                    except Exception:
+                        pass
+        for script_task in list(self._script_tasks):
+            script_task.cancel()
 
     async def _run_forever(self) -> None:
         print("[Automation] Scheduler started.")
@@ -210,8 +231,25 @@ class AutomationScheduler:
             print("[Automation] Scheduler stopped.")
             raise
 
+    @staticmethod
+    def _priority(automation: dict[str, Any]) -> int:
+        """Generic due-task priority: trigger_config.priority (default 0).
+
+        Higher runs first when several automations are due in the same tick;
+        ties keep earliest-due first. Lets time-critical short tasks (punch,
+        snapshot) preempt long low-priority filler (segment loops) without
+        any scheduler knowledge of specific businesses.
+        """
+        try:
+            return int((automation.get("trigger_config") or {}).get("priority", 0))
+        except (TypeError, ValueError):
+            return 0
+
     async def _tick(self) -> None:
         automations = await asyncio.to_thread(automation_store.list, True)
+        automations.sort(
+            key=lambda a: (-self._priority(a), a.get("next_run_at") or float("inf"))
+        )
         now = _now()
         now_ts = now.timestamp()
         for automation in automations:
@@ -255,10 +293,31 @@ class AutomationScheduler:
             else:
                 await self._handle_schedule(automation, now)
 
+    @staticmethod
+    def _is_punch_automation(automation: dict[str, Any]) -> bool:
+        name = str(automation.get("name") or "")
+        if name.startswith("钉钉"):
+            return True
+        return AutomationScheduler._priority(automation) >= _PUNCH_PRIORITY
+
+    async def _preempt_for_punch(self) -> None:
+        """打卡前清空队列与在跑任务，避免占线导致误点/滞后。"""
+        try:
+            await asyncio.to_thread(task_queue_service.stop_tasks, True)
+        except Exception as exc:
+            print(f"[Automation] Preempt stop before punch failed: {exc}")
+
     async def _handle_schedule(self, automation: dict[str, Any], now: datetime) -> None:
         trigger_type = automation["trigger_type"]
         config = automation.get("trigger_config") or {}
         next_at = compute_next_run(trigger_type, config, now)
+        if (automation.get("action_type") or "goal") == "script":
+            # Fire-and-track: completion (not dispatch) records the run, so a
+            # busy device simply stays due and retries on the next tick.
+            await self._start_script(automation, next_run_at=next_at)
+            return
+        if self._is_punch_automation(automation):
+            await self._preempt_for_punch()
         fired = await self._dispatch(automation)
         if fired:
             await asyncio.to_thread(
@@ -469,6 +528,193 @@ class AutomationScheduler:
         if tasks:
             return str(tasks[0].get("session_id") or "")
         return ""
+
+    async def run_script_now(self, automation: dict[str, Any]) -> bool:
+        """Start a script-action automation immediately (manual run-now).
+
+        Keeps the automation's existing next_run_at untouched.
+        """
+        return await self._start_script(
+            automation, next_run_at=automation.get("next_run_at")
+        )
+
+    async def _start_script(
+        self, automation: dict[str, Any], *, next_run_at: float | None
+    ) -> bool:
+        automation_id = automation["automation_id"]
+        if automation_id in self._in_flight:
+            return False
+        try:
+            config = script_library.validate_action_config(
+                automation.get("action_config") or {}
+            )
+        except ValueError as exc:
+            await asyncio.to_thread(
+                automation_store.record_run,
+                automation_id,
+                status="config_error",
+                error=str(exc),
+                next_run_at=next_run_at,
+            )
+            return True
+        if config["requires_device"] and self._device_busy(automation.get("device_serial")):
+            return False
+        manifest = script_library.get_script(config["script_id"])
+        self._in_flight.add(automation_id)
+        task = asyncio.create_task(
+            self._run_script(automation, manifest, config, next_run_at=next_run_at)
+        )
+        self._script_tasks.add(task)
+        task.add_done_callback(self._script_tasks.discard)
+        return True
+
+    async def _run_script(
+        self,
+        automation: dict[str, Any],
+        manifest: dict[str, Any],
+        config: dict[str, Any],
+        *,
+        next_run_at: float | None,
+    ) -> None:
+        automation_id = automation["automation_id"]
+        serial = automation.get("device_serial")
+        lock = None
+        proc: asyncio.subprocess.Process | None = None
+        status, error = "script_error", None
+        record_next_run_at = next_run_at
+        script_rc: int | None = None
+        script_summary: dict[str, Any] = {}
+        try:
+            if config["requires_device"] and serial:
+                lock = DeviceExecutionLock(
+                    serial,
+                    description=f"automation script {automation_id}",
+                    ingress="automation",
+                )
+                await asyncio.to_thread(lock.acquire, blocking=False)
+            env = {
+                **os.environ,
+                "ARTEMIS_AUTOMATION_ID": automation_id,
+                "ARTEMIS_DEVICE_SERIAL": serial or "",
+                # Tells cooperative scripts the device lease is already held
+                # for them, so their own busy-probe must not self-block.
+                "ARTEMIS_DEVICE_LOCK_HELD": "1" if lock is not None else "0",
+            }
+            proc = await asyncio.create_subprocess_exec(
+                *script_library.build_command(manifest, config["args"]),
+                cwd=manifest["pack_dir"],
+                env=env,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+                start_new_session=True,
+            )
+            self._script_runs[automation_id] = proc
+            try:
+                out, err = await asyncio.wait_for(
+                    proc.communicate(), timeout=config["timeout_seconds"]
+                )
+            except asyncio.TimeoutError:
+                try:
+                    os.killpg(proc.pid, 9)
+                except Exception:
+                    proc.kill()
+                out, err = await proc.communicate()
+                status = "script_timeout"
+                error = f"exceeded {config['timeout_seconds']}s"
+            else:
+                summary = ""
+                script_rc = proc.returncode
+                for line in reversed((out or b"").decode("utf-8", "replace").splitlines()):
+                    if line.strip():
+                        summary = line.strip()[:500]
+                        if summary.startswith("{"):
+                            try:
+                                parsed = json.loads(summary)
+                                if isinstance(parsed, dict):
+                                    script_summary = parsed
+                            except (ValueError, TypeError):
+                                pass
+                        break
+                if proc.returncode == 0:
+                    status, error = "script_ok", None
+                else:
+                    status = "script_failed"
+                    tail = (err or b"").decode("utf-8", "replace").strip()[-500:]
+                    error = (summary or tail or f"exit code {proc.returncode}")[:800]
+        except DeviceBusyError as exc:
+            # Lost the race for the device between the busy pre-check and
+            # lock acquisition: this is contention, not a script failure.
+            # Stay due (keep the original next_run_at) and retry next tick
+            # instead of recording script_error and skipping a whole cycle.
+            status, error = "script_deferred", str(exc)[:800]
+            record_next_run_at = automation.get("next_run_at")
+        except Exception as exc:  # spawn failures and other errors land here
+            status, error = "script_error", str(exc)[:800]
+        finally:
+            self._script_runs.pop(automation_id, None)
+            if lock is not None:
+                try:
+                    await asyncio.to_thread(lock.release)
+                except Exception:
+                    pass
+            self._in_flight.discard(automation_id)
+        await asyncio.to_thread(
+            automation_store.record_run,
+            automation_id,
+            status=status,
+            error=error,
+            next_run_at=record_next_run_at,
+        )
+        if status == "script_failed":
+            await self._maybe_dispatch_fallback(
+                automation, config,
+                script_rc=script_rc, script_summary=script_summary,
+                error=error, next_run_at=record_next_run_at,
+            )
+
+    async def _maybe_dispatch_fallback(
+        self,
+        automation: dict[str, Any],
+        config: dict[str, Any],
+        *,
+        script_rc: int | None,
+        script_summary: dict[str, Any],
+        error: str | None,
+        next_run_at: float | None,
+    ) -> None:
+        """Opt-in generic rescue: a hard script failure gets ONE narrow goal.
+
+        Only automations that configure fallback_goal participate, only for
+        the configured exit codes, and at most once per cooldown window —
+        a broken page cannot turn into a goal-spam loop. The goal runs after
+        the script's device lock is released; the automation stays due, so
+        the script naturally retries once the goal frees the device and the
+        next tick observes the result. Placeholders {app} {app_label}
+        {kind} {result} are filled from the script's final JSON line.
+        """
+        template = config.get("fallback_goal") or ""
+        if not template or script_rc not in (config.get("fallback_on_exit_codes") or []):
+            return
+        automation_id = automation["automation_id"]
+        now_ts = _now().timestamp()
+        cooldown = int(config.get("fallback_cooldown_seconds", 1800))
+        if now_ts - self._fallback_last.get(automation_id, 0.0) < cooldown:
+            return
+        goal = template
+        for key in ("app", "app_label", "kind", "result"):
+            goal = goal.replace("{" + key + "}", str(script_summary.get(key, "") or ""))
+        session_id = await self._dispatch(automation, goal=goal)
+        if not session_id:
+            return
+        self._fallback_last[automation_id] = now_ts
+        await asyncio.to_thread(
+            automation_store.record_run,
+            automation_id,
+            status="fallback_dispatched",
+            session_id=session_id,
+            error=error,
+            next_run_at=next_run_at,
+        )
 
     async def dispatch_goal(self, automation: dict[str, Any], goal: str) -> str | None:
         """Dispatch an already-rendered goal (used by event-driven triggers)."""

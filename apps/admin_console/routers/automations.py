@@ -23,18 +23,30 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 
 try:
+    from admin_console.services import script_library
     from admin_console.services.automation_scheduler import (
+        automation_scheduler,
         build_probe_argv,
         compute_next_run,
     )
-    from admin_console.services.automation_store import TRIGGER_TYPES, automation_store
+    from admin_console.services.automation_store import (
+        ACTION_TYPES,
+        TRIGGER_TYPES,
+        automation_store,
+    )
     from admin_console.services.task_queue_service import task_queue_service
 except ImportError:  # pragma: no cover
+    from apps.admin_console.services import script_library
     from apps.admin_console.services.automation_scheduler import (
+        automation_scheduler,
         build_probe_argv,
         compute_next_run,
     )
-    from apps.admin_console.services.automation_store import TRIGGER_TYPES, automation_store
+    from apps.admin_console.services.automation_store import (
+        ACTION_TYPES,
+        TRIGGER_TYPES,
+        automation_store,
+    )
     from apps.admin_console.services.task_queue_service import task_queue_service
 
 
@@ -62,9 +74,23 @@ def _validate_payload(payload: dict[str, Any], *, partial: dict[str, Any] | None
             status_code=400,
             detail=f"trigger_type must be one of {', '.join(TRIGGER_TYPES)}.",
         )
-    goal = (merged.get("goal") or "").strip()
-    if not goal:
-        raise HTTPException(status_code=400, detail="goal must not be empty.")
+    action_type = merged.get("action_type") or "goal"
+    if action_type not in ACTION_TYPES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"action_type must be one of {', '.join(ACTION_TYPES)}.",
+        )
+    if action_type == "script":
+        # Script actions are validated against the library whitelist; a goal
+        # is not required (goal may carry an optional human note).
+        try:
+            script_library.validate_action_config(merged.get("action_config") or {})
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+    else:
+        goal = (merged.get("goal") or "").strip()
+        if not goal:
+            raise HTTPException(status_code=400, detail="goal must not be empty.")
     if merged.get("profile") not in (None, "flash", "pro"):
         raise HTTPException(status_code=400, detail="profile must be 'flash' or 'pro'.")
 
@@ -165,20 +191,38 @@ def _validate_payload(payload: dict[str, Any], *, partial: dict[str, Any] | None
 
 
 def _prepare(payload: dict[str, Any], *, is_new: bool) -> dict[str, Any]:
+    action_type = payload.get("action_type") or "goal"
+    action_config = payload.get("action_config") or {}
+    if action_type == "script":
+        action_config = script_library.validate_action_config(action_config)
     cleaned = {
         "name": (payload.get("name") or "").strip(),
         "enabled": bool(payload.get("enabled", True)),
         "trigger_type": payload["trigger_type"],
         "trigger_config": payload.get("trigger_config") or {},
-        "goal": payload["goal"].strip(),
+        "goal": (payload.get("goal") or "").strip(),
         "profile": payload.get("profile") or "flash",
+        "action_type": action_type,
+        "action_config": action_config,
         "device_serial": payload.get("device_serial") or None,
     }
     if is_new or "trigger_type" in payload or "trigger_config" in payload:
         cleaned["next_run_at"] = compute_next_run(
             cleaned["trigger_type"], cleaned["trigger_config"], datetime.now()
         )
+    if payload.get("automation_id"):
+        cleaned["automation_id"] = str(payload["automation_id"])
     return cleaned
+
+
+@router.get("/script-library")
+async def list_script_library():
+    """Scripts an automation may run (whitelist from library manifests)."""
+    scripts = [
+        {k: v for k, v in manifest.items() if k not in ("pack_dir", "entry_path")}
+        for manifest in script_library.list_scripts()
+    ]
+    return {"scripts": scripts}
 
 
 @router.get("")
@@ -219,10 +263,17 @@ async def delete_automation(automation_id: str):
 
 @router.post("/{automation_id}/run-now")
 async def run_automation_now(automation_id: str):
-    """Submit the automation's goal immediately, bypassing its schedule."""
+    """Run the automation immediately, bypassing its schedule."""
     automation = automation_store.get(automation_id)
     if automation is None:
         raise HTTPException(status_code=404, detail="Automation not found.")
+    if (automation.get("action_type") or "goal") == "script":
+        started = await automation_scheduler.run_script_now(automation)
+        if not started:
+            raise HTTPException(
+                status_code=409, detail="Script not started: device busy or already running."
+            )
+        return {"status": "started", "automation_id": automation_id}
     result = await task_queue_service.enqueue_tasks(
         [automation["goal"]],
         profile=automation.get("profile") or "flash",

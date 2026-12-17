@@ -33,6 +33,11 @@ except ImportError:  # pragma: no cover - import path differs when run as a pack
 
 TRIGGER_TYPES = ("daily", "interval", "watch", "notification", "app_alive")
 
+# What a fired automation does. "goal" hands ``goal`` to an agent profile
+# (flash = single-chain complex task, pro = LLM-orchestrated task); "script"
+# runs a vetted host script from the script library (see script_library.py).
+ACTION_TYPES = ("goal", "script")
+
 
 def _row_to_dict(row: Any) -> dict[str, Any]:
     config: Any = {}
@@ -42,6 +47,14 @@ def _row_to_dict(row: Any) -> dict[str, Any]:
             config = json.loads(raw_config)
         except (ValueError, TypeError):
             config = {}
+    action_config: Any = {}
+    keys = row.keys() if hasattr(row, "keys") else []
+    raw_action = row["action_config"] if "action_config" in keys else None
+    if raw_action:
+        try:
+            action_config = json.loads(raw_action)
+        except (ValueError, TypeError):
+            action_config = {}
     return {
         "automation_id": row["automation_id"],
         "name": row["name"] or "",
@@ -50,6 +63,8 @@ def _row_to_dict(row: Any) -> dict[str, Any]:
         "trigger_config": config,
         "goal": row["goal"] or "",
         "profile": row["profile"] or "flash",
+        "action_type": (row["action_type"] if "action_type" in keys else None) or "goal",
+        "action_config": action_config,
         "device_serial": row["device_serial"],
         "last_run_at": row["last_run_at"],
         "last_run_session_id": row["last_run_session_id"],
@@ -88,8 +103,9 @@ class AutomationStore:
                 """
                 INSERT INTO automations (
                     automation_id, name, enabled, trigger_type, trigger_config,
-                    goal, profile, device_serial, next_run_at, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    goal, profile, action_type, action_config,
+                    device_serial, next_run_at, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     automation_id,
@@ -99,6 +115,8 @@ class AutomationStore:
                     json.dumps(payload.get("trigger_config") or {}),
                     payload.get("goal") or "",
                     payload.get("profile") or "flash",
+                    payload.get("action_type") or "goal",
+                    json.dumps(payload.get("action_config") or {}),
                     payload.get("device_serial"),
                     payload.get("next_run_at"),
                     now,
@@ -121,6 +139,10 @@ class AutomationStore:
             ),
             "goal": payload.get("goal", current["goal"]),
             "profile": payload.get("profile", current["profile"]),
+            "action_type": payload.get("action_type", current.get("action_type") or "goal"),
+            "action_config": json.dumps(
+                payload.get("action_config", current.get("action_config") or {}) or {}
+            ),
             "device_serial": payload.get("device_serial", current["device_serial"]),
             "next_run_at": payload.get("next_run_at", current["next_run_at"]),
             "updated_at": time.time(),
@@ -135,6 +157,8 @@ class AutomationStore:
                     trigger_config = :trigger_config,
                     goal = :goal,
                     profile = :profile,
+                    action_type = :action_type,
+                    action_config = :action_config,
                     device_serial = :device_serial,
                     next_run_at = :next_run_at,
                     updated_at = :updated_at
