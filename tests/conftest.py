@@ -19,6 +19,18 @@ integration and end-to-end trees remain directly runnable, and receive stable
 markers here so callers can select them without relying on filename patterns.
 """
 
+import os
+
+# Must run before any artemis import: settings are read at import time.
+# Many unit tests construct Google-backed chat models just to replace them
+# with mocks; the LangChain constructor refuses an empty API key. Provide a
+# deterministic placeholder when no real key is configured (NOT a credential
+# — a non-empty key from the environment always wins).
+for _key in ("GOOGLE_API_KEY", "GEMINI_API_KEY"):
+    if not os.environ.get(_key):
+        os.environ[_key] = "unit-test-placeholder"
+del _key
+
 from pathlib import Path
 
 import pytest

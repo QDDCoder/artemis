@@ -255,6 +255,8 @@ class StorageManager:
                     trigger_config TEXT,
                     goal TEXT NOT NULL,
                     profile TEXT NOT NULL DEFAULT 'flash',
+                    action_type TEXT NOT NULL DEFAULT 'goal',
+                    action_config TEXT,
                     device_serial TEXT,
                     last_run_at REAL,
                     last_run_session_id TEXT,
@@ -283,6 +285,16 @@ class StorageManager:
                     automation_id TEXT
                 )
             """)
+            # Automations gained pluggable actions (goal | script) after the
+            # table shipped; add the columns in place for existing databases.
+            for _col in (
+                "action_type TEXT NOT NULL DEFAULT 'goal'",
+                "action_config TEXT",
+            ):
+                try:
+                    conn.execute(f"ALTER TABLE automations ADD COLUMN {_col}")
+                except sqlite3.OperationalError:
+                    pass
             try:
                 conn.execute("ALTER TABLE device_notifications ADD COLUMN session_key TEXT")
             except sqlite3.OperationalError:

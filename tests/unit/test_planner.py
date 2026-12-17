@@ -64,10 +64,18 @@ async def test_planner_validation():
 
 def test_planner_validation_node_defaults_to_lightweight_judge():
     """Unconfigured planner_validation resolves to the same flash-lite default
-    as the pixel safety net (cheap, temperature 0)."""
-    from artemis.config import get_default_llm_config
+    as the pixel safety net (cheap, temperature 0).
 
-    llm_cfg = get_default_llm_config()
+    The shipped config may pin these nodes explicitly, so clear them first:
+    this tests the code-level defaulting, not the shipped config's choice.
+    """
+    from artemis.config import get_default_llm_config
+    from artemis.config.llm import deep_merge_llm_config
+
+    llm_cfg = deep_merge_llm_config(
+        get_default_llm_config(),
+        {"planner_validation": None, "validator_pixel_safety_net": None},
+    )
     node = llm_cfg.get_agent("planner_validation")
     safety_net = llm_cfg.get_agent("validator_pixel_safety_net")
     assert node.model == safety_net.model

@@ -21,17 +21,27 @@ from apps.admin_console.services.model_service import ModelService
 
 
 def test_get_active_model_info_pro_architecture():
-    """Verify that pro profile returns Pro architecture while keeping real LLM model."""
-    info = ModelService.get_active_model_info("pro")
+    """Verify that pro profile returns Pro architecture while keeping real LLM model.
+
+    The provider/model pair comes from the live config, so pin it here: this
+    test verifies the architecture mapping, not the shipped config's choice.
+    """
+    with patch.object(
+        ModelService, "_get_llm_provider_and_model", return_value=("google", "gemini-test")
+    ):
+        info = ModelService.get_active_model_info("pro")
     assert info["name"] == "Pro"
     assert info["architecture"] == "ARTEMIS Pro"
     assert info["provider"] == "google"
-    assert "id" in info
+    assert info["id"] == "gemini-test"
 
 
 def test_get_active_model_info_flash_architecture():
     """Verify that flash profile returns Flash architecture."""
-    info = ModelService.get_active_model_info("flash")
+    with patch.object(
+        ModelService, "_get_llm_provider_and_model", return_value=("google", "gemini-test")
+    ):
+        info = ModelService.get_active_model_info("flash")
     assert info["name"] == "Flash"
     assert info["architecture"] == "ARTEMIS Flash"
     assert info["provider"] == "google"

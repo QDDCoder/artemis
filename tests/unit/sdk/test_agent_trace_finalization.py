@@ -89,16 +89,16 @@ async def test_task_that_never_acquires_queue_does_not_create_trace_session():
 
 
 @pytest.mark.asyncio
-async def test_secure_keyguard_is_rejected_without_guessing_credentials():
+async def test_secure_keyguard_is_rejected_without_guessing_credentials(monkeypatch):
     agent = object.__new__(Agent)
     agent._device_context = MagicMock(device_id="device-123")
     agent._adb_client = MagicMock()
-    agent._adb_client.device.return_value.shell.return_value = (
-        'User "Owner" (id=0): deviceLocked=1\nUser "Work" (id=10): deviceLocked=1\n'
-    )
-
-    with pytest.raises(AgentError, match="Unlock the device manually"):
-        await agent._ensure_device_unlocked()
+    # Lock detection now lives in the device_unlock helper; the old test
+    # mocked the adb shell output it used to parse.
+    monkeypatch.delenv("ARTEMIS_UNLOCK_PIN", raising=False)
+    with patch("artemis.sdk.agent.is_device_locked", return_value=True):
+        with pytest.raises(AgentError, match="Unlock the device manually"):
+            await agent._ensure_device_unlocked()
 
 
 @pytest.mark.asyncio
@@ -106,11 +106,8 @@ async def test_locked_work_profile_does_not_block_unlocked_device_owner():
     agent = object.__new__(Agent)
     agent._device_context = MagicMock(device_id="device-123")
     agent._adb_client = MagicMock()
-    agent._adb_client.device.return_value.shell.return_value = (
-        'User "Owner" (id=0): deviceLocked=0\nUser "Work" (id=10): deviceLocked=1\n'
-    )
-
-    await agent._ensure_device_unlocked()
+    with patch("artemis.sdk.agent.is_device_locked", return_value=False):
+        await agent._ensure_device_unlocked()
 
 
 @pytest.mark.asyncio

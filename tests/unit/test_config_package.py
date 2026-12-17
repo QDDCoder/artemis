@@ -192,7 +192,9 @@ def test_agent_config_loading():
     assert agent_cfg.checker.device_probes is True
     assert agent_cfg.outputter.enabled is True
     assert agent_cfg.outputter.force_synthesis is False
-    assert agent_cfg.flash.max_turns == 0
+    # Shipped config caps flash turns at 12 as an operator safety gate
+    # (0 would mean unlimited); keep this snapshot in sync with artemis.jsonc.
+    assert agent_cfg.flash.max_turns == 12
     assert agent_cfg.flash.explorer_mode == "flash"
     assert agent_cfg.pro.explorer.mode == "flash"
     assert agent_cfg.pro.checker.enabled is True

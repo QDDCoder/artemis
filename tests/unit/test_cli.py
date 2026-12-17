@@ -848,12 +848,15 @@ def test_cli_doctor_blocker_failure_shows_run_lines_and_splits_chains(monkeypatc
     result = runner.invoke(app, ["doctor"])
     assert result.exit_code == 1, result.output
     out = result.output
+    # Table cells wrap at the terminal width; compare without wrap/borders.
+    squashed = " ".join(out.replace("│", " ").split())
     assert "✖ ADB Missing" in out
-    assert "Run: winget install Google.PlatformTools" in out
-    assert "Run: adb start-server" in out
+    assert "Run: winget install Google.PlatformTools" in squashed
+    assert "Run: adb start-server" in squashed
     assert "&&" not in out
     assert "Enable USB debugging on the phone." in out
-    assert "https://developer.android.com/tools/adb" in out
+    # Long URLs are hard-wrapped mid-token, so compare with no whitespace at all.
+    assert "https://developer.android.com/tools/adb" in "".join(squashed.split())
     assert "Action Required" in out
     assert "artemis init" in out
     assert "mobile_diagnose" in out
@@ -979,7 +982,10 @@ def test_cli_doctor_host_warn_degrades_and_keeps_the_fix(monkeypatch):
     result = runner.invoke(app, ["doctor"])
     assert result.exit_code == 0, result.output
     assert "⚠ Host Warning" in result.output
-    assert "Run: uv run artemis mcp --install cursor" in result.output
+    # Table cells wrap at the terminal width; compare without wrap/borders.
+    assert "Run: uv run artemis mcp --install cursor" in " ".join(
+        result.output.replace("│", " ").split()
+    )
 
 
 def test_cli_doctor_host_fail_blocks_and_uses_summary(monkeypatch):
